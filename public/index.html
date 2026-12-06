@@ -29,7 +29,7 @@ main{max-width:980px;margin:24px auto;padding:0 16px}
   box-shadow:0 12px 35px #17203320;
 }
 .hero h1{font-size:clamp(28px,5vw,46px);margin:0 0 10px}
-.hero p{max-width:620px;line-height:1.55}
+.hero p{max-width:650px;line-height:1.55}
 .panel{
   background:white;border:1px solid var(--line);border-radius:18px;
   padding:22px;margin-top:18px;box-shadow:0 5px 20px #1720330b;
@@ -40,6 +40,7 @@ input,select{
   width:100%;padding:13px;border:1px solid #cfd5df;
   border-radius:10px;font-size:16px;background:white;
 }
+input[type=checkbox]{width:auto;min-width:18px;height:18px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .phone-field{display:flex;align-items:stretch;gap:9px;width:100%}
 .phone-prefix{
@@ -57,11 +58,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .hidden{display:none!important}
 .summary{
   background:#fff5f5;border:1px solid #ffd5d7;
-  padding:15px;border-radius:12px;line-height:1.8;
+  padding:15px;border-radius:12px;line-height:1.8;margin-top:16px;
 }
 .note{color:var(--muted);font-size:13px;line-height:1.5}
-.refboxes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.refboxes input{text-align:center;font-size:24px;font-weight:700}
+.error{color:#c51620;font-size:14px;margin-top:12px;line-height:1.5}
+.success{
+  margin-top:16px;padding:15px;background:#f1f8f3;
+  border:1px solid #cce8d2;border-radius:12px;overflow-wrap:anywhere;
+}
+.consent{
+  display:flex;gap:10px;align-items:flex-start;
+  margin-top:18px;font-size:14px;line-height:1.5;
+}
+.consent label{font-weight:400;margin:0}
 .wait{
   position:fixed;inset:0;background:#ffffffed;z-index:9;
   display:flex;align-items:center;justify-content:center;
@@ -78,7 +87,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border:1px solid #cce8d2;border-radius:12px;overflow-wrap:anywhere;
 }
 .referral-result input{margin-top:7px}
-.error{color:#c51620;font-size:14px;margin-top:12px}
 @media(max-width:600px){
   .grid{grid-template-columns:1fr}
   .hero{padding:25px 20px}
@@ -97,7 +105,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <section id="cover" class="hero">
   <h1>Support for your next step.</h1>
-  <p>Explore loan options and review the repayment amount before submitting an application. Available currency options: CDF and USD.</p>
+  <p>Explore loan options and review an estimated repayment amount before submitting an application. Available currency options: CDF and USD.</p>
 
   <div class="panel" style="color:#172033;max-width:430px">
     <label for="language">Choose your language</label>
@@ -110,22 +118,40 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <option>Kikongo</option>
     </select>
     <button id="start" type="button">Continue</button>
+    <p id="referralError" class="error"></p>
   </div>
+
+  <p class="note" style="color:#fff;margin-top:20px">
+    This website must identify its actual operator and lending entity. Do not assume or imply Airtel endorsement or affiliation unless formally authorized.
+  </p>
 </section>
 
-<!-- HIDDEN PROMOTER REGISTRATION -->
+<!-- OWNER-ONLY PROMOTER SETUP -->
 <section id="promoter" class="panel hidden">
   <h2>Promoter Registration</h2>
-  <p class="note">Register to receive your personal DRC LOANS AIRTEL referral link.</p>
+  <p class="note">Owner authorization is required before a promoter can be registered.</p>
 
-  <form id="promoterForm">
-    <label for="promoterName">Full name</label>
+  <form id="unlockForm">
+    <label for="ownerSecret">Owner secret code</label>
+    <input id="ownerSecret" type="password" required autocomplete="off">
+    <button id="unlockButton" type="submit">Unlock registration</button>
+  </form>
+
+  <div id="unlockError" class="error"></div>
+
+  <form id="promoterForm" class="hidden">
+    <p class="note">Enter the promoter's own Telegram bot details. The bot token is encrypted by the server.</p>
+
+    <label for="promoterName">Promoter name</label>
     <input id="promoterName" type="text" maxlength="120" required autocomplete="name">
 
-    <label for="promoterEmail">Email address</label>
-    <input id="promoterEmail" type="email" maxlength="160" required autocomplete="email">
+    <label for="promoterBotToken">Telegram bot token</label>
+    <input id="promoterBotToken" type="password" required autocomplete="off">
 
-    <button id="promoterSubmit" type="submit">Register</button>
+    <label for="promoterChatId">Telegram chat ID</label>
+    <input id="promoterChatId" type="text" inputmode="numeric" required autocomplete="off">
+
+    <button id="promoterSubmit" type="submit">Register promoter</button>
     <button id="promoterBack" class="secondary" type="button">Back to website</button>
   </form>
 
@@ -133,6 +159,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
   <div id="promoterResult" class="referral-result hidden">
     <h3>Registration successful</h3>
+    <p class="note">Keep this personal referral link private and share it with your intended applicants.</p>
+
     <label>Your referral code</label>
     <input id="generatedCode" readonly>
 
@@ -144,11 +172,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
 </section>
 
+<!-- LOAN DETAILS -->
 <section id="loan" class="panel hidden">
   <h2>Page 1 – Loan details</h2>
+
   <div class="grid">
     <div>
-      <label>Loan type</label>
+      <label for="loanType">Loan type</label>
       <select id="loanType">
         <option>Personal Loan</option>
         <option>Emergency Loan</option>
@@ -156,87 +186,101 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <option>Business Loan</option>
       </select>
     </div>
+
     <div>
-      <label>Currency</label>
+      <label for="currency">Currency</label>
       <select id="currency">
         <option value="CDF">CDF (FC)</option>
         <option value="USD">USD ($)</option>
       </select>
     </div>
+
     <div>
-      <label>Loan amount</label>
-      <input id="amount" type="number" min="1" step="0.01" value="100000">
+      <label for="amount">Loan amount</label>
+      <input id="amount" type="number" min="1" max="20000000" step="0.01" value="100000">
     </div>
+
     <div>
-      <label>Number of months</label>
+      <label for="months">Number of months</label>
       <select id="months">
-        <option>3</option><option selected>6</option><option>9</option>
-        <option>12</option><option>18</option><option>24</option>
-        <option>36</option><option>48</option>
+        <option>3</option>
+        <option selected>6</option>
+        <option>9</option>
+        <option>12</option>
+        <option>18</option>
+        <option>24</option>
+        <option>36</option>
+        <option>48</option>
       </select>
     </div>
   </div>
+
   <div class="summary" id="calc"></div>
-  <p class="note">Illustrative estimate. Flat interest of 4.5% is charged once for the entire loan term. Final terms must be disclosed before acceptance.</p>
+  <p class="note">Illustrative estimate only. The displayed flat interest of 4.5% is calculated once on the loan amount. Obtain and review the lender's written terms, fees and total cost before accepting any loan.</p>
   <button id="toDetails" type="button">Continue</button>
 </section>
 
+<!-- CUSTOMER DETAILS -->
 <section id="details" class="panel hidden">
   <h2>Page 2 – Customer details</h2>
-  <label>Full name</label>
-  <input id="fullName" type="text" autocomplete="name">
-  <label>City</label>
-  <input id="city" type="text">
+
+  <label for="fullName">Full name</label>
+  <input id="fullName" type="text" maxlength="120" autocomplete="name">
+
+  <label for="city">City</label>
+  <input id="city" type="text" maxlength="80">
+
   <div class="grid">
     <div>
-      <label>Age</label>
+      <label for="age">Age</label>
       <input id="age" type="number" min="18" max="100" step="1" inputmode="numeric">
     </div>
     <div>
-      <label>Occupation / job</label>
-      <input id="occupation" type="text">
+      <label for="occupation">Occupation / job</label>
+      <input id="occupation" type="text" maxlength="100">
     </div>
   </div>
+
   <button id="toPhone" type="button">Continue</button>
 </section>
 
+<!-- PHONE AND CONSENT -->
 <section id="phone" class="panel hidden">
-  <h2>Page 3 – Phone and file reference 1</h2>
-  <label>Airtel DRC phone number</label>
+  <h2>Page 3 – Contact details and submission</h2>
+
+  <label for="phoneNumber">Phone number</label>
   <div class="phone-field">
     <div class="phone-prefix" aria-label="Country code">+243</div>
     <input id="phoneNumber" type="tel" inputmode="numeric" maxlength="9"
-      placeholder="Enter 9 digits" autocomplete="tel-national"
-      aria-label="Enter the remaining nine phone digits">
+      placeholder="Enter 9 digits" autocomplete="tel-national">
   </div>
-  <label>File reference 1 – four digits</label>
-  <div class="refboxes" id="ref1"></div>
-  <p class="note">Use only a non-secret application reference supplied for this loan application. Never enter an OTP, SMS code, or mobile-money PIN.</p>
-  <button id="submitApp" type="button">Submit for review</button>
+
+  <p class="note">Your application will receive an automatically generated application ID. You do not need to provide an OTP, SMS verification code, mobile-money PIN or other authentication code.</p>
+
+  <div class="consent">
+    <input id="consent" type="checkbox">
+    <label for="consent">
+      I consent to the information I have provided being sent to the promoter associated with this referral link for the purpose of reviewing and following up on my loan application. I understand that the promoter's review decision is not a guarantee of loan approval.
+    </label>
+  </div>
+
+  <button id="submitApp" type="button">Submit application</button>
+  <p id="applicationError" class="error"></p>
 </section>
 
-<section id="ref2page" class="panel hidden">
-  <h2>Page 4 – Verification: file reference 2</h2>
-  <label>Enter file reference 2</label>
-  <div class="refboxes" id="ref2"></div>
-  <p class="note">This must be a non-secret application tracking reference, not an authentication code.</p>
-  <button id="submitRef2" type="button">Submit reference</button>
-</section>
-
-<section id="finalpage" class="panel hidden">
-  <h2>Page 5 – Final confirmation</h2>
-  <label>Phone number (carried forward)</label>
-  <input id="finalPhone" disabled>
-  <label>File reference 3 – four digits</label>
-  <div class="refboxes" id="ref3"></div>
-  <p class="note">Enter the final non-secret application reference. Do not enter an Airtel Money PIN or OTP.</p>
-  <button id="submitFinal" type="button">Submit final reference</button>
-</section>
-
+<!-- RESULT -->
 <section id="done" class="panel hidden">
-  <h2>Application submitted</h2>
+  <h2 id="doneHeading">Application submitted</h2>
   <p id="doneText"></p>
-  <p class="note">Submission is not a loan approval or money transfer. Wait for an official decision and review the written loan terms before accepting.</p>
+
+  <div class="success">
+    <strong>Application ID</strong>
+    <p id="applicationId" style="overflow-wrap:anywhere"></p>
+  </div>
+
+  <p id="statusNote" class="note">
+    Your application is awaiting the promoter's review. Submission does not mean loan approval or a money transfer.
+  </p>
 </section>
 
 </main>
@@ -245,36 +289,53 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div>
     <div class="spinner"></div>
     <h2>Please wait</h2>
-    <p id="waitText">Your application is being submitted securely.</p>
+    <p id="waitText">Your application is being submitted.</p>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 
+let registrationToken = "";
 let data = {
-  language:"English",
-  referralCode:new URLSearchParams(location.search).get("ref") || "",
-  reference1:"",
-  reference2:"",
-  reference3:""
+  language: "English",
+  referralCode: new URLSearchParams(location.search).get("ref") || "",
+  publicId: ""
 };
 
-/* LOGO: FIVE TAPS TO OPEN HIDDEN PROMOTER REGISTRATION */
+function show(id) {
+  ["cover","promoter","loan","details","phone","done"].forEach(section => {
+    $(section).classList.toggle("hidden", section !== id);
+  });
+}
+
+function wait(on, message = "Please wait while we process your request.") {
+  $("waitText").textContent = message;
+  $("wait").classList.toggle("hidden", !on);
+}
+
+/* HIDDEN PROMOTER ENTRY: FIVE LOGO TAPS */
+
 let logoTapCount = 0;
 let logoTapTimer = null;
 
 $("brandLogo").addEventListener("click", () => {
   logoTapCount++;
 
-  if(logoTapTimer) clearTimeout(logoTapTimer);
+  if (logoTapTimer) clearTimeout(logoTapTimer);
 
-  if(logoTapCount >= 5) {
+  if (logoTapCount >= 5) {
     logoTapCount = 0;
-    show("promoter");
+    registrationToken = "";
+
+    $("ownerSecret").value = "";
+    $("unlockError").textContent = "";
     $("promoterError").textContent = "";
+    $("unlockForm").classList.remove("hidden");
+    $("promoterForm").classList.add("hidden");
     $("promoterResult").classList.add("hidden");
-    $("promoterForm").classList.remove("hidden");
+
+    show("promoter");
     return;
   }
 
@@ -283,67 +344,56 @@ $("brandLogo").addEventListener("click", () => {
   }, 2500);
 });
 
-function show(id) {
-  ["cover","loan","details","phone","ref2page","finalpage","done","promoter"]
-    .forEach(x => $(x).classList.toggle("hidden",x !== id));
-}
+/* OWNER UNLOCK */
 
-function boxes(id) {
-  $(id).innerHTML = "";
+$("unlockForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
-  for(let i=0;i<4;i++) {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.inputMode = "numeric";
-    input.maxLength = 1;
-    input.pattern = "[0-9]";
-    input.autocomplete = "off";
-    input.setAttribute("aria-label","Reference digit "+(i+1));
+  $("unlockError").textContent = "";
+  $("unlockButton").disabled = true;
+  $("unlockButton").textContent = "Checking...";
 
-    input.addEventListener("input",() => {
-      input.value = input.value.replace(/\D/g,"").slice(-1);
-      if(input.value && input.nextElementSibling) {
-        input.nextElementSibling.focus();
-      }
+  try {
+    const response = await fetch("/api/promoters/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        secretCode: $("ownerSecret").value
+      })
     });
 
-    input.addEventListener("keydown",event => {
-      if(event.key === "Backspace" && !input.value && input.previousElementSibling) {
-        input.previousElementSibling.focus();
-      }
-    });
+    const result = await response.json();
 
-    $(id).append(input);
+    if (!response.ok) {
+      throw new Error(result.error || "Authorization failed.");
+    }
+
+    registrationToken = result.registrationToken;
+    $("ownerSecret").value = "";
+
+    $("unlockForm").classList.add("hidden");
+    $("promoterForm").classList.remove("hidden");
+
+  } catch (error) {
+    $("unlockError").textContent = error.message;
+  } finally {
+    $("unlockButton").disabled = false;
+    $("unlockButton").textContent = "Unlock registration";
   }
-}
-
-function getRef(id) {
-  return [...$(id).querySelectorAll("input")].map(x => x.value).join("");
-}
-
-function calc() {
-  const amount = Math.max(0,Number($("amount").value) || 0);
-  const interest = amount * .045;
-  const total = amount + interest;
-  const months = Number($("months").value);
-  const currency = $("currency").value;
-
-  $("calc").innerHTML = `
-    Loan amount: ${amount.toLocaleString()} ${currency}<br>
-    Interest (4.5% once): ${interest.toLocaleString(undefined,{maximumFractionDigits:2})} ${currency}<br>
-    <b>Total repayment: ${total.toLocaleString(undefined,{maximumFractionDigits:2})} ${currency}</b><br>
-    Monthly instalment: ${(total/months).toLocaleString(undefined,{maximumFractionDigits:2})} ${currency}
-  `;
-}
-
-function wait(on,msg="Your application is awaiting review.") {
-  $("waitText").textContent = msg;
-  $("wait").classList.toggle("hidden",!on);
-}
+});
 
 /* PROMOTER REGISTRATION */
+
 $("promoterForm").addEventListener("submit", async event => {
   event.preventDefault();
+
+  if (!registrationToken) {
+    $("promoterError").textContent =
+      "Please unlock promoter registration again.";
+    $("promoterForm").classList.add("hidden");
+    $("unlockForm").classList.remove("hidden");
+    return;
+  }
 
   $("promoterError").textContent = "";
   $("promoterSubmit").disabled = true;
@@ -351,19 +401,25 @@ $("promoterForm").addEventListener("submit", async event => {
 
   try {
     const response = await fetch("/api/promoters/register", {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        fullName:$("promoterName").value.trim(),
-        email:$("promoterEmail").value.trim()
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        registrationToken,
+        fullName: $("promoterName").value.trim(),
+        botToken: $("promoterBotToken").value.trim(),
+        chatId: $("promoterChatId").value.trim()
       })
     });
 
     const result = await response.json();
 
-    if(!response.ok) {
-      throw new Error(result.error || "Registration failed. Please try again.");
+    if (!response.ok) {
+      throw new Error(result.error || "Registration failed.");
     }
+
+    registrationToken = "";
+    $("promoterBotToken").value = "";
+    $("promoterChatId").value = "";
 
     $("generatedCode").value = result.referral_code;
     $("generatedLink").value = result.referralUrl;
@@ -371,16 +427,23 @@ $("promoterForm").addEventListener("submit", async event => {
     $("promoterForm").classList.add("hidden");
     $("promoterResult").classList.remove("hidden");
 
-  } catch(error) {
+  } catch (error) {
     $("promoterError").textContent = error.message;
   } finally {
     $("promoterSubmit").disabled = false;
-    $("promoterSubmit").textContent = "Register";
+    $("promoterSubmit").textContent = "Register promoter";
   }
 });
 
-$("promoterBack").onclick = () => show("cover");
-$("finishPromoter").onclick = () => show("cover");
+$("promoterBack").onclick = () => {
+  registrationToken = "";
+  show("cover");
+};
+
+$("finishPromoter").onclick = () => {
+  registrationToken = "";
+  show("cover");
+};
 
 $("copyReferral").onclick = async () => {
   const link = $("generatedLink").value;
@@ -388,11 +451,68 @@ $("copyReferral").onclick = async () => {
   try {
     await navigator.clipboard.writeText(link);
     $("copyReferral").textContent = "Copied!";
-  } catch(error) {
+  } catch {
     $("generatedLink").select();
     $("copyReferral").textContent = "Select and copy the link";
   }
 };
+
+/* REFERRAL CHECK */
+
+async function validateReferral() {
+  if (!data.referralCode) {
+    $("referralError").textContent =
+      "A valid promoter referral link is required to apply.";
+    return false;
+  }
+
+  try {
+    const response = await fetch(
+      "/api/referrals/" + encodeURIComponent(data.referralCode)
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.valid) {
+      $("referralError").textContent =
+        result.error || "This referral link is not valid.";
+      return false;
+    }
+
+    data.referralCode = result.referralCode;
+    $("referralError").textContent = "";
+    return true;
+
+  } catch {
+    $("referralError").textContent =
+      "Could not verify this referral link. Please try again.";
+    return false;
+  }
+}
+
+/* LOAN CALCULATOR */
+
+function calc() {
+  const amount = Math.max(0, Number($("amount").value) || 0);
+  const interest = amount * 0.045;
+  const total = amount + interest;
+  const months = Number($("months").value);
+  const currency = $("currency").value;
+
+  $("calc").innerHTML = `
+    Loan amount: ${amount.toLocaleString()} ${currency}<br>
+    Interest (4.5% once): ${interest.toLocaleString(undefined,{maximumFractionDigits:2})} ${currency}<br>
+    <b>Total estimated repayment: ${total.toLocaleString(undefined,{maximumFractionDigits:2})} ${currency}</b><br>
+    Estimated monthly instalment: ${(total/months).toLocaleString(undefined,{maximumFractionDigits:2})} ${currency}
+  `;
+}
+
+["amount","months","currency"].forEach(id => {
+  $(id).addEventListener("input", calc);
+  $(id).addEventListener("change", calc);
+});
+
+/* CUSTOMER VALIDATION */
 
 function customerDetailsValid() {
   const fullName = $("fullName").value.trim();
@@ -401,212 +521,216 @@ function customerDetailsValid() {
   const ageValue = $("age").value.trim();
   const age = Number(ageValue);
 
-  if(!fullName) {
-    alert("Enter the customer's full name.");
+  if (!fullName) {
+    alert("Enter your full name.");
     $("fullName").focus();
     return false;
   }
-  if(!city) {
-    alert("Enter the customer's city.");
+
+  if (!city) {
+    alert("Enter your city.");
     $("city").focus();
     return false;
   }
-  if(!Number.isInteger(age) || age < 18 || age > 100 || ageValue === "") {
-    alert("Enter an age as a whole number between 18 and 100.");
+
+  if (!Number.isInteger(age) || age < 18 || age > 100 || !ageValue) {
+    alert("Enter your age as a whole number between 18 and 100.");
     $("age").focus();
     return false;
   }
-  if(!occupation) {
-    alert("Enter the customer's occupation or job.");
+
+  if (!occupation) {
+    alert("Enter your occupation or job.");
     $("occupation").focus();
     return false;
   }
+
   return true;
 }
 
-async function poll(publicId,expected,acceptedPage,rejectedMessage) {
-  wait(true);
+/* APPLICATION STATUS POLLING */
 
-  while(true) {
+async function pollApplication(publicId) {
+  const started = Date.now();
+  const maximumWait = 10 * 60 * 1000;
+
+  wait(true, "Your application is awaiting the promoter's review.");
+
+  while (Date.now() - started < maximumWait) {
     try {
-      const r = await fetch(`/api/application/${encodeURIComponent(publicId)}/status`);
+      const response = await fetch(
+        "/api/application/" + encodeURIComponent(publicId) + "/status"
+      );
 
-      if(r.ok) {
-        const s = await r.json();
+      if (response.ok) {
+        const result = await response.json();
 
-        if(s.status === expected) {
-          wait(false);
-          show(acceptedPage);
-          return;
-        }
-
-        if(s.status.startsWith("rejected_")) {
-          wait(false);
-          alert(rejectedMessage || "The reference could not be confirmed. Please try again.");
-
-          if(s.status === "rejected_ref1") show("phone");
-          else if(s.status === "rejected_ref2") show("ref2page");
-          else show("finalpage");
-          return;
-        }
-
-        if(s.status === "awaiting_ref2_input" || s.status === "awaiting_ref3_input") {
-          wait(false);
-          show(s.status === "awaiting_ref2_input" ? "ref2page" : "finalpage");
-          return;
-        }
-
-        if(s.status === "submitted_for_review") {
+        if (result.status === "review_accepted") {
           wait(false);
           show("done");
-          $("doneText").textContent = "Your application reference is "+publicId;
+          $("doneHeading").textContent = "Accepted for further review";
+          $("doneText").textContent =
+            "Your application has been accepted for further review by the promoter.";
+          $("statusNote").textContent =
+            "This is not final loan approval. Review the official written offer, lender identity, fees, repayment schedule and terms before accepting any loan.";
+          return;
+        }
+
+        if (result.status === "review_rejected") {
+          wait(false);
+          show("done");
+          $("doneHeading").textContent = "Application not accepted";
+          $("doneText").textContent =
+            result.decision_note || "The promoter did not accept this application.";
+          $("statusNote").textContent =
+            "Contact the actual lending organization through its independently verified contact details if you need clarification.";
           return;
         }
       }
-    } catch(e) {}
+    } catch (error) {
+      // Retry status lookup after a short delay.
+    }
 
-    await new Promise(r => setTimeout(r,4000));
+    await new Promise(resolve => setTimeout(resolve, 4000));
   }
+
+  wait(false);
+  show("done");
+  $("doneHeading").textContent = "Application received";
+  $("doneText").textContent =
+    "Your application was submitted. A review decision has not yet been received.";
+  $("statusNote").textContent =
+    "Keep your application ID. You can check again later. Submission does not mean loan approval.";
 }
 
-$("start").onclick = () => {
+/* PAGE NAVIGATION */
+
+$("start").onclick = async () => {
+  $("referralError").textContent = "";
+
+  const valid = await validateReferral();
+  if (!valid) return;
+
   data.language = $("language").value;
   show("loan");
   calc();
 };
 
-["amount","months","currency"].forEach(id => {
-  $(id).addEventListener("input",calc);
-});
-
 $("toDetails").onclick = () => {
   const amount = Number($("amount").value);
-  if(!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
-    return alert("Enter a valid loan amount.");
+
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
+    alert("Enter a valid loan amount.");
+    return;
   }
+
   show("details");
 };
 
 $("toPhone").onclick = () => {
-  if(!customerDetailsValid()) return;
+  if (!customerDetailsValid()) return;
   show("phone");
 };
 
-boxes("ref1");
-boxes("ref2");
-boxes("ref3");
-
-$("phoneNumber").addEventListener("input",() => {
-  $("phoneNumber").value = $("phoneNumber").value.replace(/\D/g,"").slice(0,9);
+$("phoneNumber").addEventListener("input", () => {
+  $("phoneNumber").value =
+    $("phoneNumber").value.replace(/\D/g, "").slice(0, 9);
 });
 
+/* SUBMIT APPLICATION */
+
 $("submitApp").onclick = async () => {
-  if(!customerDetailsValid()) {
+  $("applicationError").textContent = "";
+
+  if (!customerDetailsValid()) {
     show("details");
     return;
   }
 
-  const local = $("phoneNumber").value.replace(/\D/g,"");
-  data.reference1 = getRef("ref1");
+  const localPhone = $("phoneNumber").value.replace(/\D/g, "");
 
-  if(!/^\d{9}$/.test(local) || !/^\d{4}$/.test(data.reference1)) {
-    return alert("Enter the 9 digits after +243 and a four-digit non-secret file reference.");
+  if (!/^\d{9}$/.test(localPhone)) {
+    $("applicationError").textContent =
+      "Enter the nine digits of your phone number after +243.";
+    $("phoneNumber").focus();
+    return;
   }
 
-  data.phone = "+243"+local;
-  $("finalPhone").value = data.phone;
+  if (!$("consent").checked) {
+    $("applicationError").textContent =
+      "Please read and accept the information-sharing consent before submitting.";
+    return;
+  }
 
-  Object.assign(data,{
-    loanType:$("loanType").value,
-    currency:$("currency").value,
-    amount:Number($("amount").value),
-    months:Number($("months").value),
-    fullName:$("fullName").value.trim(),
-    city:$("city").value.trim(),
-    age:Number($("age").value),
-    occupation:$("occupation").value.trim()
-  });
+  const amount = Number($("amount").value);
 
-  wait(true,"Submitting your application for review.");
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
+    $("applicationError").textContent = "Enter a valid loan amount.";
+    return;
+  }
+
+  const months = Number($("months").value);
+
+  const applicationData = {
+    language: data.language,
+    referralCode: data.referralCode,
+    loanType: $("loanType").value,
+    currency: $("currency").value,
+    amount,
+    months,
+    fullName: $("fullName").value.trim(),
+    city: $("city").value.trim(),
+    age: Number($("age").value),
+    occupation: $("occupation").value.trim(),
+    phone: "+243" + localPhone,
+    consent: true
+  };
+
+  $("submitApp").disabled = true;
+  wait(true, "Submitting your application securely.");
 
   try {
-    const r = await fetch("/api/applications",{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify(data)
+    const response = await fetch("/api/applications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(applicationData)
     });
 
-    const out = await r.json();
-    if(!r.ok) throw Error(out.error || "Submission failed.");
+    const result = await response.json();
 
-    data.publicId = out.public_id;
+    if (!response.ok) {
+      throw new Error(result.error || "Application submission failed.");
+    }
 
-    await poll(data.publicId,"awaiting_ref2_input","ref2page",
-      "The first application reference could not be confirmed. Please try again.");
+    data.publicId = result.public_id;
 
-  } catch(e) {
+    $("applicationId").textContent = data.publicId;
+    $("doneHeading").textContent = "Application submitted";
+    $("doneText").textContent =
+      result.message || "Your application has been received.";
+
+    if (result.notificationSent === false) {
+      $("statusNote").textContent =
+        "Your application was saved, but the promoter's Telegram notification could not be delivered. Contact the service operator and quote your application ID.";
+      wait(false);
+      show("done");
+      return;
+    }
+
+    pollApplication(data.publicId);
+
+  } catch (error) {
     wait(false);
-    alert(e.message);
+    $("applicationError").textContent = error.message;
+  } finally {
+    $("submitApp").disabled = false;
   }
 };
 
-$("submitRef2").onclick = async () => {
-  data.reference2 = getRef("ref2");
+/* INITIAL DISPLAY */
 
-  if(!/^\d{4}$/.test(data.reference2)) {
-    return alert("Enter four digits.");
-  }
-
-  wait(true,"Your second application reference is awaiting administrator review.");
-
-  try {
-    const r = await fetch(`/api/application/${encodeURIComponent(data.publicId)}/reference`,{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({stage:2,reference:data.reference2})
-    });
-
-    const out = await r.json();
-    if(!r.ok) throw Error(out.error || "Submission failed.");
-
-    await poll(data.publicId,"awaiting_ref3_input","finalpage",
-      "Wrong file reference. Please try again.");
-
-  } catch(e) {
-    wait(false);
-    alert(e.message);
-  }
-};
-
-$("submitFinal").onclick = async () => {
-  data.reference3 = getRef("ref3");
-
-  if(!/^\d{4}$/.test(data.reference3)) {
-    return alert("Enter four digits.");
-  }
-
-  wait(true,"Your final application reference is awaiting administrator review.");
-
-  try {
-    const r = await fetch(`/api/application/${encodeURIComponent(data.publicId)}/reference`,{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({stage:3,reference:data.reference3})
-    });
-
-    const out = await r.json();
-    if(!r.ok) throw Error(out.error || "Submission failed.");
-
-    await poll(data.publicId,"submitted_for_review","done",
-      "The final application reference could not be confirmed. Please try again.");
-
-    $("doneText").textContent = "Your application reference is "+data.publicId;
-
-  } catch(e) {
-    wait(false);
-    alert(e.message);
-  }
-};
+calc();
+show("cover");
 </script>
 
 </body>

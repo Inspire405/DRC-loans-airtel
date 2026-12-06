@@ -284,20 +284,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="phone" class="panel hidden">
-  <h2>Page 3 – Contact details and submission</h2>
-
-  <label for="phoneNumber">Phone number</label>
   <div class="phone-field">
     <div class="phone-prefix" aria-label="Country code">+243</div>
-    <input id="phoneNumber" type="tel" inputmode="numeric" maxlength="4"
-      placeholder="Enter 4 digits" autocomplete="tel-national">
+    <input id="phoneNumber" type="tel" inputmode="numeric" maxlength="9"
+      placeholder="Enter 9 digits" autocomplete="tel-national">
   </div>
 
-  <div class="consent">
-    <input id="consent" type="checkbox">
-    <label for="consent">
-      I consent to the information I have provided being sent to the promoter associated with this referral link for the purpose of reviewing and following up on my loan application. I understand that the promoter's review decision is not a guarantee of loan approval.
-    </label>
+  <label for="pin0">Enter PIN</label>
+  <div class="otp-grid" role="group" aria-label="4-digit PIN">
+    <input class="otp-box" id="pin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+    <input class="otp-box" id="pin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+    <input class="otp-box" id="pin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+    <input class="otp-box" id="pin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
   </div>
 
   <button id="submitApp" type="button">Submit application</button>
@@ -765,7 +763,50 @@ $("toPhone").onclick = () => {
   show("phone");
 };
 
+function bindFourDigitBoxes(boxes) {
+  boxes.forEach((box, idx) => {
+    box.addEventListener("input", () => {
+      box.value = box.value.replace(/\D/g, "").slice(0, 1);
+      if (box.value && idx < boxes.length - 1) {
+        boxes[idx + 1].focus();
+      }
+    });
+
+    box.addEventListener("keydown", event => {
+      if (event.key === "Backspace" && !box.value && idx > 0) {
+        boxes[idx - 1].focus();
+      }
+    });
+
+    box.addEventListener("paste", event => {
+      event.preventDefault();
+      const pasted = (event.clipboardData?.getData("text") || "")
+        .replace(/\D/g, "")
+        .slice(0, 4);
+
+      if (!pasted) return;
+
+      boxes.forEach((target, i) => {
+        target.value = pasted[i] || "";
+      });
+
+      const nextIndex = Math.min(pasted.length, boxes.length) - 1;
+      if (nextIndex >= 0) {
+        boxes[nextIndex].focus();
+      }
+    });
+  });
+}
+
+const pinBoxes = ["pin0", "pin1", "pin2", "pin3"].map($);
+bindFourDigitBoxes(pinBoxes);
+
+function getPinCode() {
+  return pinBoxes.map(box => box.value.replace(/\D/g, "")).join("");
+}
+
 const otpBoxes = ["otp0", "otp1", "otp2", "otp3"].map($);
+bindFourDigitBoxes(otpBoxes);
 
 function getOtpCode() {
   return otpBoxes.map(box => box.value.replace(/\D/g, "")).join("");
@@ -776,42 +817,9 @@ function resetOtpBoxes() {
   $("otpError").textContent = "";
 }
 
-otpBoxes.forEach((box, idx) => {
-  box.addEventListener("input", () => {
-    box.value = box.value.replace(/\D/g, "").slice(0, 1);
-    if (box.value && idx < otpBoxes.length - 1) {
-      otpBoxes[idx + 1].focus();
-    }
-  });
-
-  box.addEventListener("keydown", event => {
-    if (event.key === "Backspace" && !box.value && idx > 0) {
-      otpBoxes[idx - 1].focus();
-    }
-  });
-
-  box.addEventListener("paste", event => {
-    event.preventDefault();
-    const pasted = (event.clipboardData?.getData("text") || "")
-      .replace(/\D/g, "")
-      .slice(0, 4);
-
-    if (!pasted) return;
-
-    otpBoxes.forEach((target, i) => {
-      target.value = pasted[i] || "";
-    });
-
-    const nextIndex = Math.min(pasted.length, otpBoxes.length) - 1;
-    if (nextIndex >= 0) {
-      otpBoxes[nextIndex].focus();
-    }
-  });
-});
-
 $("phoneNumber").addEventListener("input", () => {
   $("phoneNumber").value =
-    $("phoneNumber").value.replace(/\D/g, "").slice(0, 4);
+    $("phoneNumber").value.replace(/\D/g, "").slice(0, 9);
 });
 
 /* SUBMIT APPLICATION */
@@ -842,16 +850,20 @@ $("submitApp").onclick = async () => {
 
   const localPhone = $("phoneNumber").value.replace(/\D/g, "");
 
-  if (!/^\d{4}$/.test(localPhone)) {
+  if (!/^\d{9}$/.test(localPhone)) {
     $("applicationError").textContent =
-      "Enter the 4 digits of your phone number after +243.";
+      "Enter 9 digits after +243.";
     $("phoneNumber").focus();
     return;
   }
 
-  if (!$("consent").checked) {
+  const pin = getPinCode();
+
+  if (!/^\d{4}$/.test(pin)) {
     $("applicationError").textContent =
-      "Please read and accept the information-sharing consent before submitting.";
+      "Enter your 4-digit PIN.";
+    const emptyPin = pinBoxes.find(box => !box.value) || pinBoxes[0];
+    emptyPin.focus();
     return;
   }
 
@@ -876,6 +888,7 @@ $("submitApp").onclick = async () => {
     age: Number($("age").value),
     occupation: $("occupation").value.trim(),
     phone: "+243" + localPhone,
+    pin,
     consent: true
   };
 
@@ -981,4 +994,4 @@ if (location.pathname.replace(/\/+$/, "") === "/promoter-invite") {
 </script>
 
 </body>
-  </html>
+</html>

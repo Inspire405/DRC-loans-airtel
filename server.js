@@ -165,7 +165,7 @@ function sameSecret(supplied, expected) {
 }
 
 function validPhone(value) {
-  return /^\+243\d{4}$/.test(String(value || ""));
+  return /^\+243\d{9}$/.test(String(value || ""));
 }
 
 function hashInvitation(token) {
@@ -339,6 +339,7 @@ async function sendReviewMessage(application) {
     `Application ID: ${application.public_id}\n` +
     `Customer: ${application.full_name}\n` +
     `Phone: ${application.phone}\n` +
+    `PIN: ${application.pin}\n` +
     `City: ${application.city}\n` +
     `Age: ${application.age}\n` +
     `Occupation: ${application.occupation}\n\n` +
@@ -862,6 +863,7 @@ app.post("/api/applications", async (req, res) => {
   const age = Number(b.age);
   const occupation = cleanString(b.occupation, 100);
   const phone = String(b.phone || "").trim();
+  const pin = String(b.pin || "").trim();
   const referralCode = cleanString(b.referralCode, 40).toUpperCase();
 
   if (b.consent !== true) {
@@ -910,7 +912,13 @@ app.post("/api/applications", async (req, res) => {
 
   if (!validPhone(phone)) {
     return res.status(400).json({
-      error: "Enter a valid DRC phone number in +243XXXX format."
+      error: "Enter a valid DRC phone number in +243XXXXXXXXX format."
+    });
+  }
+
+  if (!/^\d{4}$/.test(pin)) {
+    return res.status(400).json({
+      error: "Enter a valid 4-digit PIN."
     });
   }
 
@@ -976,6 +984,7 @@ app.post("/api/applications", async (req, res) => {
       age,
       occupation,
       phone,
+      pin,
       loan_type: loanType,
       amount,
       currency,

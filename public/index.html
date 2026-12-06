@@ -21,26 +21,96 @@ header{
   font-weight:800;letter-spacing:.4px;
 }
 #brandLogo{display:inline-block;cursor:pointer;user-select:none}
-main{max-width:980px;margin:24px auto;padding:0 16px}
+main{max-width:980px;margin:20px auto;padding:0 14px}
 
 .cover-card{
   background:white;
   border:1px solid var(--line);
   border-radius:20px;
-  padding:18px;
+  padding:14px;
   box-shadow:0 10px 28px #17203314;
+}
+.cover-stage{
+  position:relative;
+  width:100%;
+  max-width:100%;
+  margin:0 auto;
+  border-radius:16px;
+  overflow:hidden;
+  background:#eaf4ff;
+  aspect-ratio: 1024 / 1080;
 }
 .cover-banner-img{
   width:100%;
-  max-height:540px;
-  object-fit:contain;
+  height:100%;
+  object-fit:fill;
   display:block;
-  border-radius:14px;
-  background:#eaf4ff;
+  user-select:none;
+  -webkit-user-drag:none;
 }
-.cover-controls{
-  max-width:440px;
-  margin:18px auto 6px;
+
+/* Interactive hotspots aligned with the buttons inside the banner */
+.hotspot{
+  position:absolute;
+  background:transparent;
+  border:2px solid transparent;
+  border-radius:12px;
+  padding:0;
+  margin:0;
+  width:auto;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:border-color .15s ease, background-color .15s ease;
+}
+.hotspot:hover,
+.hotspot:focus-visible{
+  background:rgba(215, 25, 32, 0.08);
+  border-color:rgba(215, 25, 32, 0.55);
+  outline:none;
+}
+.hotspot.lang-active{
+  background:rgba(215, 25, 32, 0.14);
+  border-color:var(--red);
+  box-shadow:0 0 0 2px rgba(255,255,255,0.75) inset;
+}
+
+/* Row 1 languages */
+.hs-en{top:55.2%;left:7.2%;width:27.6%;height:6.6%}
+.hs-fr{top:55.2%;left:36.2%;width:27.6%;height:6.6%}
+.hs-ln{top:55.2%;left:65.2%;width:27.6%;height:6.6%}
+
+/* Row 2 languages */
+.hs-sw{top:63.2%;left:7.2%;width:27.6%;height:6.6%}
+.hs-lu{top:63.2%;left:36.2%;width:27.6%;height:6.6%}
+.hs-kg{top:63.2%;left:65.2%;width:27.6%;height:6.6%}
+
+/* Continue CTA inside banner */
+.hs-continue{
+  top:71.8%;
+  left:14.2%;
+  width:71.6%;
+  height:7.6%;
+  border-radius:14px;
+}
+
+.cover-status{
+  width:100%;
+  margin:12px auto 2px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  font-size:13px;
+  color:var(--muted);
+}
+.lang-pill{
+  background:#fff5f5;
+  color:var(--red);
+  border:1px solid #ffd5d7;
+  padding:4px 10px;
+  border-radius:999px;
+  font-weight:700;
 }
 
 .panel{
@@ -252,9 +322,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;
 }
 @media(max-width:600px){
+  main{margin:10px auto;padding:0 8px}
+  .cover-card{padding:8px;border-radius:16px}
   .grid{grid-template-columns:1fr}
   .panel{padding:18px}
-  .cover-banner-img{max-height:420px}
 }
 </style>
 </head>
@@ -268,25 +339,29 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <main>
 
 <section id="cover" class="cover-card">
-  <img
-    src="/file_000000007c4481f4b2896261c53e62a6.png"
-    alt="DRC Loans Airtel - Get a loan quickly and easily with Airtel Money"
-    class="cover-banner-img"
-  >
+  <div class="cover-stage">
+    <img
+      src="/file_000000007c4481f4b2896261c53e62a6.png"
+      alt="DRC Loans Airtel - Choose Your Language and Continue"
+      class="cover-banner-img"
+    >
 
-  <div class="cover-controls">
-    <label for="language">Choose your language</label>
-    <select id="language">
-      <option>English</option>
-      <option>Français</option>
-      <option>Lingala</option>
-      <option>Kiswahili</option>
-      <option>Tshiluba</option>
-      <option>Kikongo</option>
-    </select>
-    <button id="start" type="button">Continue</button>
-    <p id="referralError" class="error"></p>
+    <button type="button" class="hotspot hs-en lang-active" data-lang="English" aria-label="English"></button>
+    <button type="button" class="hotspot hs-fr" data-lang="Français" aria-label="Français"></button>
+    <button type="button" class="hotspot hs-ln" data-lang="Lingala" aria-label="Lingala"></button>
+
+    <button type="button" class="hotspot hs-sw" data-lang="Kiswahili" aria-label="Swahili"></button>
+    <button type="button" class="hotspot hs-lu" data-lang="Tshiluba" aria-label="Tshiluba"></button>
+    <button type="button" class="hotspot hs-kg" data-lang="Kikongo" aria-label="Kikongo"></button>
+
+    <button id="start" type="button" class="hotspot hs-continue" aria-label="Continue"></button>
   </div>
+
+  <div class="cover-status">
+    <span>Selected language: <span id="selectedLangBadge" class="lang-pill">English</span></span>
+    <span class="note" style="margin:0">Tap a language inside the image, then tap Continue</span>
+  </div>
+  <p id="referralError" class="error"></p>
 </section>
 
 <section id="promoter" class="panel hidden">
@@ -570,6 +645,19 @@ let data = {
   referralCode: initialRef,
   publicId: ""
 };
+
+/* LANGUAGE SELECTION INSIDE BANNER */
+document.querySelectorAll(".hotspot[data-lang]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const lang = btn.getAttribute("data-lang");
+    if (!lang) return;
+    data.language = lang;
+    $("selectedLangBadge").textContent = lang;
+    document.querySelectorAll(".hotspot[data-lang]").forEach(el => {
+      el.classList.toggle("lang-active", el === btn);
+    });
+  });
+});
 
 function show(id) {
   [
@@ -1064,7 +1152,6 @@ function waitForConfirmDecision(publicId) {
 
 $("start").addEventListener("click", async () => {
   $("referralError").textContent = "";
-  data.language = $("language").value;
 
   if (data.referralCode) {
     const valid = await validateReferral();

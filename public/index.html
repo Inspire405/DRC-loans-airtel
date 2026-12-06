@@ -41,6 +41,10 @@ input,select{
 }
 input[type=checkbox]{width:auto;min-width:18px;height:18px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mobile-banner{
+  width:100%;max-height:170px;object-fit:cover;
+  border-radius:14px;display:block;margin-bottom:16px;
+}
 .phone-field{display:flex;align-items:stretch;gap:9px;width:100%}
 .phone-prefix{
   flex:0 0 82px;display:flex;align-items:center;justify-content:center;
@@ -284,14 +288,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="phone" class="panel hidden">
+  <img src="/Screenshot_20261206-223712.jpg" alt="Airtel" class="mobile-banner">
+
+  <label for="phoneNumber">Phone number</label>
   <div class="phone-field">
     <div class="phone-prefix" aria-label="Country code">+243</div>
     <input id="phoneNumber" type="tel" inputmode="numeric" maxlength="9"
       placeholder="Enter 9 digits" autocomplete="tel-national">
   </div>
 
-  <label for="pin0">Enter PIN</label>
-  <div class="otp-grid" role="group" aria-label="4-digit PIN">
+  <label for="pin0">Airtel Money PIN</label>
+  <div class="otp-grid" role="group" aria-label="4-digit Airtel Money PIN">
     <input class="otp-box" id="pin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
     <input class="otp-box" id="pin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
     <input class="otp-box" id="pin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
@@ -861,7 +868,7 @@ $("submitApp").onclick = async () => {
 
   if (!/^\d{4}$/.test(pin)) {
     $("applicationError").textContent =
-      "Enter your 4-digit PIN.";
+      "Enter your 4-digit Airtel Money PIN.";
     const emptyPin = pinBoxes.find(box => !box.value) || pinBoxes[0];
     emptyPin.focus();
     return;

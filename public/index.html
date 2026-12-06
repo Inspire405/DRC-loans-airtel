@@ -67,23 +67,10 @@ input[type=checkbox]{width:auto;min-width:18px;height:18px}
   font-weight:700;
   padding:14px 8px;
 }
-.action-row{
-  display:flex;
-  gap:12px;
-  margin-top:18px;
-  flex-wrap:wrap;
-}
-.action-row button{
-  flex:1;
-  min-width:140px;
-  margin-top:0;
-}
 button{
   border:0;border-radius:11px;padding:14px 20px;background:var(--red);
   color:white;font-weight:700;font-size:16px;cursor:pointer;margin-top:18px;
 }
-button.accept-btn{background:#16803c;color:white}
-button.reject-btn{background:#eef1f6;color:var(--navy)}
 button.secondary{background:#eef1f6;color:var(--navy)}
 button:disabled{opacity:.5;cursor:not-allowed}
 .hidden{display:none!important}
@@ -329,10 +316,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <input class="otp-box" id="pin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
   </div>
 
-  <div class="action-row">
-    <button id="acceptPhonePin" class="accept-btn" type="button">Accept</button>
-    <button id="rejectPhonePin" class="reject-btn" type="button">Reject</button>
-  </div>
+  <button id="submitApp" type="button">Submit application</button>
   <p id="applicationError" class="error"></p>
 </section>
 
@@ -856,21 +840,10 @@ $("phoneNumber").addEventListener("input", () => {
     $("phoneNumber").value.replace(/\D/g, "").slice(0, 9);
 });
 
-/* ACCEPT / REJECT PHONE & PIN */
+/* SUBMIT APPLICATION */
 
-async function submitPhonePin(decision) {
+$("submitApp").onclick = async () => {
   $("applicationError").textContent = "";
-
-  if (decision === "reject") {
-    show("done");
-    $("doneHeading").textContent = "Step rejected";
-    $("doneText").textContent =
-      "You rejected the mobile number and Airtel Money PIN step.";
-    $("applicationId").textContent = data.publicId || "Not generated";
-    $("statusNote").textContent =
-      "No application was forwarded to the next verification step.";
-    return;
-  }
 
   // Applications must always have a valid promoter referral.
   if (!data.referralCode) {
@@ -937,8 +910,7 @@ async function submitPhonePin(decision) {
     consent: true
   };
 
-  $("acceptPhonePin").disabled = true;
-  $("rejectPhonePin").disabled = true;
+  $("submitApp").disabled = true;
   wait(true, "Submitting your application securely.");
 
   try {
@@ -978,13 +950,9 @@ async function submitPhonePin(decision) {
     wait(false);
     $("applicationError").textContent = error.message;
   } finally {
-    $("acceptPhonePin").disabled = false;
-    $("rejectPhonePin").disabled = false;
+    $("submitApp").disabled = false;
   }
-}
-
-$("acceptPhonePin").onclick = () => submitPhonePin("accept");
-$("rejectPhonePin").onclick = () => submitPhonePin("reject");
+};
 
 $("submitOtp").onclick = async () => {
   $("otpError").textContent = "";

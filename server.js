@@ -1072,19 +1072,57 @@ app.get("/api/admin/applications", adminOnly, async (req, res) => {
 
 /* WEBSITE FILES */
 
+/* Serve files from the public folder. */
+
 app.use(express.static(path.join(__dirname, "public"), {
   extensions: ["html"]
 }));
 
-app.get("*", (req, res, next) => {
+/*
+ * EXPRESS 5 COMPATIBLE FALLBACK
+ *
+ * This replaces app.get("*", ...).
+ * It serves index.html for website routes that are not API
+ * endpoints or Telegram webhook endpoints.
+ */
+
+app.use((req, res, next) => {
   if (
+    req.method !== "GET" ||
     req.path.startsWith("/api/") ||
     req.path.startsWith("/telegram/")
   ) {
     return next();
   }
 
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(
+    path.join(__dirname, "public", "index.html"),
+    err => {
+      if (err) next(err);
+    }
+  );
+});
+
+/* NOT FOUND */
+
+app.use((req, res) => {
+  res.status(404).json({
+    error: "Requested resource was not found."
+  });
+});
+
+/* ERROR HANDLER */
+
+app.use((err, req, res, next) => {
+  console.error("Server error:", err.message);
+
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  res.status(500).json({
+    error: "An unexpected server error occurred."
+  });
 });
 
 /* START SERVER */
@@ -1096,6 +1134,7 @@ initDb()
       console.log("Single-use promoter invitations enabled.");
       console.log("Independent promoter Telegram bots enabled.");
       console.log("Admin Telegram notifications disabled.");
+      console.log("Express 5 compatible website routing enabled.");
     });
   })
   .catch(err => {

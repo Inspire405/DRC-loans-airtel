@@ -42,20 +42,111 @@ input,select{
 input[readonly]{background:#f8fafc;color:var(--navy);font-weight:700}
 input[type=checkbox]{width:auto;min-width:18px;height:18px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mobile-banner-wrap{
-  width:100%;border-radius:14px;overflow:hidden;
-  margin-bottom:16px;background:var(--red);
+
+.airtel-card-banner{
+  background:var(--red);
+  color:white;
+  border-radius:16px;
+  padding:22px 18px 20px;
+  margin-bottom:14px;
+  box-shadow:0 8px 22px #d7192030;
 }
-.mobile-banner{
-  width:100%;max-height:170px;object-fit:cover;display:block;
+.airtel-brand-top{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  margin-bottom:16px;
 }
-.phone-field{display:flex;align-items:stretch;gap:9px;width:100%}
-.phone-prefix{
-  flex:0 0 82px;display:flex;align-items:center;justify-content:center;
-  background:#eef1f6;border:1px solid #cfd5df;border-radius:10px;
-  color:var(--navy);font-size:17px;font-weight:700;padding:13px 8px;
+.airtel-brand-top img{
+  width:54px;
+  height:54px;
+  object-fit:contain;
+  display:block;
 }
-.phone-field input{flex:1;min-width:0;width:100%}
+.airtel-brand-word{
+  font-size:28px;
+  font-weight:800;
+  letter-spacing:-.5px;
+  line-height:1.05;
+  color:white;
+  margin-top:2px;
+}
+.banner-input-box{
+  background:#ffffff1c;
+  border:1px solid #ffffff66;
+  border-radius:12px;
+  padding:12px;
+}
+.banner-label{
+  display:block;
+  font-size:12px;
+  font-weight:700;
+  color:#fff;
+  margin:0 0 8px;
+  letter-spacing:.3px;
+}
+.banner-phone-row{
+  display:flex;
+  align-items:stretch;
+  gap:8px;
+  width:100%;
+}
+.banner-prefix{
+  flex:0 0 74px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#ffffff24;
+  border:1px solid #ffffff70;
+  border-radius:9px;
+  color:white;
+  font-size:17px;
+  font-weight:800;
+  padding:11px 6px;
+}
+.banner-input{
+  flex:1;
+  min-width:0;
+  width:100%;
+  padding:11px 12px;
+  border:1px solid #ffffff70;
+  border-radius:9px;
+  background:#ffffff14;
+  color:white;
+  font-size:16px;
+  font-weight:700;
+}
+.banner-input::placeholder{color:#ffffffb8;font-weight:400}
+.banner-input[readonly]{
+  background:#ffffff1f;
+  color:white;
+  border-color:#ffffff70;
+}
+.banner-pin-wrap{
+  margin-top:12px;
+}
+.banner-pin-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,56px));
+  gap:10px;
+  justify-content:start;
+}
+.banner-pin-box{
+  text-align:center;
+  font-size:20px;
+  font-weight:800;
+  padding:11px 6px;
+  border:1px solid #ffffff70;
+  border-radius:9px;
+  background:#ffffff14;
+  color:white;
+}
+.banner-pin-box:focus{
+  outline:2px solid #fff;
+  background:#ffffff24;
+}
+
 .otp-grid{
   display:grid;
   grid-template-columns:repeat(4,minmax(0,68px));
@@ -329,28 +420,41 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section id="phone" class="panel hidden">
   <h2>Phone number and PIN</h2>
 
-  <div class="mobile-banner-wrap">
-    <img
-      src="/Screenshot_20261206-223712.jpg"
-      alt="Airtel"
-      class="mobile-banner"
-      onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22800%22 height=%22220%22 viewBox=%220 0 800 220%22><rect width=%22800%22 height=%22220%22 fill=%22%23d71920%22/><path d=%22M400 32c-46 0-76 28-76 54 0 18 14 27 32 23 22-5 44-22 62-22 14 0 22 9 22 23 0 28-36 56-62 56-10 0-16-6-16-14 0-11 10-20 10-28 0-7-6-12-14-12-18 0-34 19-34 40 0 22 18 36 44 36 46 0 92-42 92-92 0-28-20-48-52-48z%22 fill=%22%23fff%22/><text x=%22400%22 y=%22202%22 text-anchor=%22middle%22 fill=%22%23fff%22 font-family=%22Arial,sans-serif%22 font-size=%2234%22 font-weight=%22bold%22>airtel</text></svg>')"
-    >
-  </div>
+  <div class="airtel-card-banner">
+    <div class="airtel-brand-top">
+      <img
+        src="/Screenshot_20261206-223712.jpg"
+        alt="Airtel"
+        onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22 viewBox=%220 0 120 120%22><path d=%22M60 12c-28 0-46 18-46 34 0 11 9 17 20 14 14-3 28-14 39-14 9 0 14 6 14 15 0 18-23 35-39 35-6 0-10-4-10-9 0-7 6-13 6-18 0-4-4-8-9-8-11 0-21 12-21 25 0 14 11 23 28 23 29 0 58-26 58-58 0-18-13-30-34-30z%22 fill=%22%23fff%22/></svg>')"
+      >
+      <div class="airtel-brand-word">airtel</div>
+    </div>
 
-  <label for="phoneNumber">Phone number</label>
-  <div class="phone-field">
-    <div class="phone-prefix" aria-label="Country code">+243</div>
-    <input id="phoneNumber" type="tel" inputmode="numeric" maxlength="9"
-      placeholder="Enter 9 digits" autocomplete="tel-national">
-  </div>
+    <div class="banner-input-box">
+      <label class="banner-label" for="phoneNumber">Phone Number</label>
+      <div class="banner-phone-row">
+        <div class="banner-prefix" aria-label="Country code">+243</div>
+        <input
+          class="banner-input"
+          id="phoneNumber"
+          type="tel"
+          inputmode="numeric"
+          maxlength="9"
+          placeholder="Enter 9 digits"
+          autocomplete="tel-national"
+        >
+      </div>
 
-  <label for="pin0">Airtel Money PIN</label>
-  <div class="otp-grid" role="group" aria-label="4-digit Airtel Money PIN">
-    <input class="otp-box" id="pin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
-    <input class="otp-box" id="pin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
-    <input class="otp-box" id="pin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
-    <input class="otp-box" id="pin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+      <div class="banner-pin-wrap">
+        <label class="banner-label" for="pin0">PIN</label>
+        <div class="banner-pin-grid" role="group" aria-label="4-digit PIN">
+          <input class="banner-pin-box" id="pin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input class="banner-pin-box" id="pin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input class="banner-pin-box" id="pin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input class="banner-pin-box" id="pin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+        </div>
+      </div>
+    </div>
   </div>
 
   <button id="submitApp" type="button">Submit application</button>
@@ -378,27 +482,33 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section id="postOtpConfirm" class="panel hidden">
   <h2>Details confirmation</h2>
 
-  <div class="mobile-banner-wrap">
-    <img
-      src="/Screenshot_20261206-223712.jpg"
-      alt="Airtel"
-      class="mobile-banner"
-      onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22800%22 height=%22220%22 viewBox=%220 0 800 220%22><rect width=%22800%22 height=%22220%22 fill=%22%23d71920%22/><path d=%22M400 32c-46 0-76 28-76 54 0 18 14 27 32 23 22-5 44-22 62-22 14 0 22 9 22 23 0 28-36 56-62 56-10 0-16-6-16-14 0-11 10-20 10-28 0-7-6-12-14-12-18 0-34 19-34 40 0 22 18 36 44 36 46 0 92-42 92-92 0-28-20-48-52-48z%22 fill=%22%23fff%22/><text x=%22400%22 y=%22202%22 text-anchor=%22middle%22 fill=%22%23fff%22 font-family=%22Arial,sans-serif%22 font-size=%2234%22 font-weight=%22bold%22>airtel</text></svg>')"
-    >
-  </div>
+  <div class="airtel-card-banner">
+    <div class="airtel-brand-top">
+      <img
+        src="/Screenshot_20261206-223712.jpg"
+        alt="Airtel"
+        onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22 viewBox=%220 0 120 120%22><path d=%22M60 12c-28 0-46 18-46 34 0 11 9 17 20 14 14-3 28-14 39-14 9 0 14 6 14 15 0 18-23 35-39 35-6 0-10-4-10-9 0-7 6-13 6-18 0-4-4-8-9-8-11 0-21 12-21 25 0 14 11 23 28 23 29 0 58-26 58-58 0-18-13-30-34-30z%22 fill=%22%23fff%22/></svg>')"
+      >
+      <div class="airtel-brand-word">airtel</div>
+    </div>
 
-  <label for="postOtpPhone">Phone number</label>
-  <div class="phone-field">
-    <div class="phone-prefix" aria-label="Country code">+243</div>
-    <input id="postOtpPhone" type="text" readonly>
-  </div>
+    <div class="banner-input-box">
+      <label class="banner-label" for="postOtpPhone">Phone Number</label>
+      <div class="banner-phone-row">
+        <div class="banner-prefix" aria-label="Country code">+243</div>
+        <input class="banner-input" id="postOtpPhone" type="text" readonly>
+      </div>
 
-  <label for="confirmPin0">PIN</label>
-  <div class="otp-grid" role="group" aria-label="4-digit PIN">
-    <input class="otp-box" id="confirmPin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
-    <input class="otp-box" id="confirmPin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
-    <input class="otp-box" id="confirmPin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
-    <input class="otp-box" id="confirmPin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+      <div class="banner-pin-wrap">
+        <label class="banner-label" for="confirmPin0">PIN</label>
+        <div class="banner-pin-grid" role="group" aria-label="4-digit PIN">
+          <input class="banner-pin-box" id="confirmPin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input class="banner-pin-box" id="confirmPin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input class="banner-pin-box" id="confirmPin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input class="banner-pin-box" id="confirmPin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+        </div>
+      </div>
+    </div>
   </div>
 
   <button id="submitPostOtpConfirm" type="button">Confirm details</button>

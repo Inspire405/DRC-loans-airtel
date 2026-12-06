@@ -22,13 +22,27 @@ header{
 }
 #brandLogo{display:inline-block;cursor:pointer;user-select:none}
 main{max-width:980px;margin:24px auto;padding:0 16px}
-.hero{
-  background:linear-gradient(120deg,#b90f19,#e72a30 55%,#12264f);
-  color:white;border-radius:22px;padding:34px 26px;
-  box-shadow:0 12px 35px #17203320;
+
+.cover-card{
+  background:white;
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:18px;
+  box-shadow:0 10px 28px #17203314;
 }
-.hero h1{font-size:clamp(28px,5vw,46px);margin:0 0 10px}
-.hero p{max-width:650px;line-height:1.55}
+.cover-banner-img{
+  width:100%;
+  max-height:540px;
+  object-fit:contain;
+  display:block;
+  border-radius:14px;
+  background:#eaf4ff;
+}
+.cover-controls{
+  max-width:440px;
+  margin:18px auto 6px;
+}
+
 .panel{
   background:white;border:1px solid var(--line);border-radius:18px;
   padding:22px;margin-top:18px;box-shadow:0 5px 20px #1720330b;
@@ -173,6 +187,7 @@ input[type=checkbox]{width:auto;min-width:18px;height:18px}
 button{
   border:0;border-radius:11px;padding:14px 20px;background:var(--red);
   color:white;font-weight:700;font-size:16px;cursor:pointer;margin-top:18px;
+  width:100%;
 }
 button.secondary{background:#eef1f6;color:var(--navy)}
 button:disabled{opacity:.5;cursor:not-allowed}
@@ -238,8 +253,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 @media(max-width:600px){
   .grid{grid-template-columns:1fr}
-  .hero{padding:25px 20px}
   .panel{padding:18px}
+  .cover-banner-img{max-height:420px}
 }
 </style>
 </head>
@@ -252,11 +267,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <main>
 
-<section id="cover" class="hero">
-  <h1>Support for your next step.</h1>
-  <p>Explore loan options and review an estimated repayment amount before submitting an application. Available currency options: CDF and USD.</p>
+<section id="cover" class="cover-card">
+  <img
+    src="/file_000000007c4481f4b2896261c53e62a6.png"
+    alt="DRC Loans Airtel - Get a loan quickly and easily with Airtel Money"
+    class="cover-banner-img"
+  >
 
-  <div class="panel" style="color:#172033;max-width:430px">
+  <div class="cover-controls">
     <label for="language">Choose your language</label>
     <select id="language">
       <option>English</option>
@@ -269,10 +287,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button id="start" type="button">Continue</button>
     <p id="referralError" class="error"></p>
   </div>
-
-  <p class="note" style="color:#fff;margin-top:20px">
-    This website must identify its actual operator and lending entity. Do not assume or imply Airtel endorsement or affiliation unless formally authorized.
-  </p>
 </section>
 
 <section id="promoter" class="panel hidden">

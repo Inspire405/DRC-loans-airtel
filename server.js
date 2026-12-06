@@ -31,9 +31,7 @@ if (!ADMIN_SECRET || ADMIN_SECRET.length < 24) {
 }
 
 if (!/^[a-fA-F0-9]{64}$/.test(ENCRYPTION_KEY_HEX)) {
-  console.error(
-    "FATAL: PROMOTER_BOT_ENCRYPTION_KEY must be exactly 64 hexadecimal characters."
-  );
+  console.error("FATAL: PROMOTER_BOT_ENCRYPTION_KEY must be 64 hexadecimal characters.");
   process.exit(1);
 }
 
@@ -58,7 +56,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS drc_loan_promoters (
   id BIGSERIAL PRIMARY KEY,
   full_name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
+  email TEXT UNIQUE,
   referral_code TEXT NOT NULL UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -88,6 +86,9 @@ CREATE TABLE IF NOT EXISTS drc_loan_applications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE drc_loan_promoters
+ALTER COLUMN email DROP NOT NULL;
 
 ALTER TABLE drc_loan_promoters
 ADD COLUMN IF NOT EXISTS bot_token_encrypted TEXT;
@@ -137,7 +138,7 @@ function cleanString(value, max = 120) {
 }
 
 function validRef(value) {
-  // Application tracking references only.
+  // Four-digit non-secret application tracking reference only.
   // Never collect OTPs, passwords or mobile-money PINs.
   return /^\d{4}$/.test(String(value || ""));
 }
@@ -161,6 +162,7 @@ function validAdminSecret(req) {
 
 function encryptBotToken(token) {
   const iv = crypto.randomBytes(12);
+
   const cipher = crypto.createCipheriv(
     "aes-256-gcm",
     ENCRYPTION_KEY,
@@ -273,11 +275,11 @@ async function sendPromoterMessage(promoter, message, replyMarkup) {
 
 async function sendReviewMessage(application, stage) {
   if (!application.promoter_id) {
-    console.log("No promoter assigned to application:", application.public_id);
+    console.log("No promoter assigned:", application.public_id);
     return null;
   }
 
-  const promoterResult = await pool.query(
+  const result = await pool.query(
     `SELECT *
      FROM drc_loan_promoters
      WHERE id = $1
@@ -285,12 +287,12 @@ async function sendReviewMessage(application, stage) {
     [application.promoter_id]
   );
 
-  if (!promoterResult.rowCount) {
+  if (!result.rowCount) {
     console.log("Promoter bot is not configured:", application.promoter_id);
     return null;
   }
 
-  const promoter = promoterResult.rows[0];
+  const promoter = result.rows[0];
 
   const stageNames = {
     1: "Reference 1",
@@ -366,7 +368,7 @@ async function applyDecision(publicId, action, promoterId) {
     throw new Error("This application is not awaiting a decision.");
   }
 
-  const defaultNote = action === "reject"
+  const note = action === "reject"
     ? "Reference could not be confirmed. Please check the non-secret application reference and try again."
     : "Accepted";
 
@@ -379,13 +381,7 @@ async function applyDecision(publicId, action, promoterId) {
        AND promoter_id = $4
        AND status = $5
      RETURNING public_id, status, decision_note`,
-    [
-      nextStatus,
-      defaultNote,
-      publicId,
-      promoterId,
-      currentStatus
-    ]
+    [nextStatus, note, publicId, promoterId, currentStatus]
   );
 
   if (!result.rowCount) {
@@ -421,7 +417,9 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-/* PROMOTER REGISTRATION AND BOT CONFIGURATION */
+/* PROMOTER REGISTRATION
+   Required fields: secretCode, fullName, botToken, chatId.
+   No promoter email is collected. */
 
 app.post("/api/promoters/register", async (req, res) => {
   if (!validAdminSecret(req)) {
@@ -431,13 +429,12 @@ app.post("/api/promoters/register", async (req, res) => {
   }
 
   const fullName = cleanString(req.body?.fullName, 120);
-  const email = cleanString(req.body?.email, 160).toLowerCase();
   const botToken = String(req.body?.botToken || "").trim();
   const chatId = String(req.body?.chatId || "").trim();
 
-  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!fullName) {
     return res.status(400).json({
-      error: "Enter the promoter's name and a valid email address."
+      error: "Enter the promoter's name."
     });
   }
 
@@ -449,7 +446,7 @@ app.post("/api/promoters/register", async (req, res) => {
 
   if (!/^-?\d+$/.test(chatId)) {
     return res.status(400).json({
-      error: "Enter the Telegram chat ID. The promoter must start their bot first."
+      error: "Enter a valid Telegram chat ID."
     });
   }
 
@@ -457,11 +454,13 @@ app.post("/api/promoters/register", async (req, res) => {
 
   try {
     botInfo = await telegramRequest(botToken, "getMe", {});
-    await telegramRequest(botToken, "getChat", { chat_id: chatId });
+    await telegramRequest(botToken, "getChat", {
+      chat_id: chatId
+    });
   } catch (err) {
     return res.status(400).json({
       error:
-        "Telegram bot verification failed. Check the bot token and chat ID, and make sure the promoter has started the bot. Details: " +
+        "Telegram verification failed. Check the bot token and chat ID. Make sure the promoter has started the bot. Details: " +
         err.message
     });
   }
@@ -481,7 +480,6 @@ app.post("/api/promoters/register", async (req, res) => {
       `INSERT INTO drc_loan_promoters
        (
          full_name,
-         email,
          referral_code,
          bot_token_encrypted,
          chat_id,
@@ -489,11 +487,10 @@ app.post("/api/promoters/register", async (req, res) => {
          bot_username,
          bot_configured
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE)
-       RETURNING id, full_name, email, referral_code, webhook_path`,
+       VALUES ($1,$2,$3,$4,$5,$6,TRUE)
+       RETURNING id, full_name, referral_code, webhook_path`,
       [
         fullName,
-        email,
         referralCode,
         encryptedToken,
         chatId,
@@ -519,10 +516,9 @@ app.post("/api/promoters/register", async (req, res) => {
         "Applications using your personal referral link will be sent to this bot."
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       full_name: promoter.full_name,
-      email: promoter.email,
       referral_code: promoter.referral_code,
       referralUrl: `${APP_BASE_URL}/?ref=${promoter.referral_code}`,
       bot_username: botInfo.username || ""
@@ -538,14 +534,8 @@ app.post("/api/promoters/register", async (req, res) => {
       ).catch(() => {});
     }
 
-    if (err.code === "23505") {
-      return res.status(409).json({
-        error: "That email is already registered as a promoter."
-      });
-    }
-
-    res.status(500).json({
-      error: "Could not complete promoter registration: " + err.message
+    return res.status(500).json({
+      error: "Could not complete promoter registration. Check the bot configuration and try again."
     });
   }
 });
@@ -574,7 +564,9 @@ app.get("/api/referrals/:code", async (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Could not validate referral." });
+    res.status(500).json({
+      error: "Could not validate referral."
+    });
   }
 });
 
@@ -714,7 +706,9 @@ app.post("/api/applications", async (req, res) => {
     "Tshiluba",
     "Kikongo"
   ].includes(language)) {
-    return res.status(400).json({ error: "Choose a supported language." });
+    return res.status(400).json({
+      error: "Choose a supported language."
+    });
   }
 
   if (![
@@ -723,15 +717,21 @@ app.post("/api/applications", async (req, res) => {
     "School Fees Loan",
     "Business Loan"
   ].includes(loanType)) {
-    return res.status(400).json({ error: "Choose a valid loan type." });
+    return res.status(400).json({
+      error: "Choose a valid loan type."
+    });
   }
 
   if (!["CDF", "USD"].includes(currency)) {
-    return res.status(400).json({ error: "Choose CDF or USD." });
+    return res.status(400).json({
+      error: "Choose CDF or USD."
+    });
   }
 
   if (!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
-    return res.status(400).json({ error: "Enter a valid loan amount." });
+    return res.status(400).json({
+      error: "Enter a valid loan amount."
+    });
   }
 
   if (!Number.isInteger(months) || months < 1 || months > 48) {
@@ -862,12 +862,12 @@ app.post("/api/applications", async (req, res) => {
       months
     }, 1);
 
-    res.status(201).json(result.rows[0]);
+    return res.status(201).json(result.rows[0]);
 
   } catch (err) {
-    console.error("Application save failed:", err);
+    console.error("Application save failed:", err.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       error: "Could not save the application. Please try again later."
     });
   }
@@ -934,15 +934,15 @@ app.post("/api/application/:publicId/reference", async (req, res) => {
 
     await sendReviewMessage(application, stage);
 
-    res.json({
+    return res.json({
       public_id: application.public_id,
       status: application.status
     });
 
   } catch (err) {
-    console.error("Reference submission failed:", err);
+    console.error("Reference submission failed:", err.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       error: "Could not submit the reference."
     });
   }
@@ -968,7 +968,7 @@ app.get("/api/application/:publicId/status", async (req, res) => {
     res.json(result.rows[0]);
 
   } catch (err) {
-    console.error(err);
+    console.error(err.message);
 
     res.status(500).json({
       error: "Unable to check status."
@@ -977,13 +977,15 @@ app.get("/api/application/:publicId/status", async (req, res) => {
 });
 
 /* ADMIN APPLICATION LIST
-   This endpoint does not send Telegram notifications. */
+   No admin Telegram notifications are sent. */
 
 function adminOnly(req, res, next) {
   const supplied = String(req.get("x-admin-secret") || "");
 
   if (!sameSecret(supplied, ADMIN_SECRET)) {
-    return res.status(401).json({ error: "Unauthorized" });
+    return res.status(401).json({
+      error: "Unauthorized"
+    });
   }
 
   next();
@@ -1021,7 +1023,7 @@ app.get("/api/admin/applications", adminOnly, async (req, res) => {
     res.json(result.rows);
 
   } catch (err) {
-    console.error(err);
+    console.error(err.message);
 
     res.status(500).json({
       error: "Unable to load applications."
@@ -1036,8 +1038,11 @@ app.use(express.static(path.join(__dirname, "public"), {
 }));
 
 app.use((req, res, next) => {
-  if (req.method !== "GET" || req.path.startsWith("/api/") ||
-      req.path.startsWith("/telegram/")) {
+  if (
+    req.method !== "GET" ||
+    req.path.startsWith("/api/") ||
+    req.path.startsWith("/telegram/")
+  ) {
     return next();
   }
 

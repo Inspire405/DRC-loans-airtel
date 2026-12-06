@@ -87,6 +87,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border:1px solid #cce8d2;border-radius:12px;overflow-wrap:anywhere;
 }
 .referral-result input{margin-top:7px}
+.invitation-box{
+  margin-top:18px;padding:16px;background:#f5f7fb;
+  border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;
+}
 @media(max-width:600px){
   .grid{grid-template-columns:1fr}
   .hero{padding:25px 20px}
@@ -102,6 +106,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </header>
 
 <main>
+
+<!-- MAIN COVER -->
 
 <section id="cover" class="hero">
   <h1>Support for your next step.</h1>
@@ -126,40 +132,71 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </p>
 </section>
 
-<!-- OWNER-ONLY PROMOTER SETUP -->
+<!-- ADMIN INVITATION GENERATOR -->
+
 <section id="promoter" class="panel hidden">
-  <h2>Promoter Registration</h2>
-  <p class="note">Owner authorization is required before a promoter can be registered.</p>
+  <h2>Promoter Management</h2>
+  <p class="note">Enter your owner secret code to generate a single-use invitation for a new promoter.</p>
 
   <form id="unlockForm">
     <label for="ownerSecret">Owner secret code</label>
     <input id="ownerSecret" type="password" required autocomplete="off">
-    <button id="unlockButton" type="submit">Unlock registration</button>
+    <button id="unlockButton" type="submit">Unlock admin section</button>
   </form>
 
-  <div id="unlockError" class="error"></div>
+  <p id="unlockError" class="error"></p>
+
+  <div id="adminPanel" class="hidden">
+    <p class="note">
+      Generate a unique invitation link and send it to one promoter. The invitation remains valid until a promoter successfully registers a Telegram bot using it.
+    </p>
+
+    <button id="generateInvitation" type="button">Generate promoter invitation link</button>
+
+    <div id="invitationResult" class="invitation-box hidden">
+      <strong>New promoter invitation link</strong>
+      <input id="invitationLink" readonly>
+      <p class="note">This invitation can be successfully registered only once. Opening it does not use it.</p>
+      <button id="copyInvitation" type="button">Copy invitation link</button>
+    </div>
+
+    <p id="invitationError" class="error"></p>
+    <button id="adminBack" class="secondary" type="button">Return to website</button>
+  </div>
+</section>
+
+<!-- PROMOTER INVITATION REGISTRATION -->
+
+<section id="invitePage" class="panel hidden">
+  <h2>Promoter Registration</h2>
+  <p class="note">
+    You have been invited to register as an independent promoter. Enter your own Telegram bot details below.
+  </p>
+
+  <div id="inviteChecking" class="note">Checking your invitation link...</div>
 
   <form id="promoterForm" class="hidden">
-    <p class="note">Enter the promoter's own Telegram bot details. The bot token is encrypted by the server.</p>
-
     <label for="promoterName">Promoter name</label>
     <input id="promoterName" type="text" maxlength="120" required autocomplete="name">
 
-    <label for="promoterBotToken">Telegram bot token</label>
+    <label for="promoterBotToken">Your Telegram bot token</label>
     <input id="promoterBotToken" type="password" required autocomplete="off">
 
-    <label for="promoterChatId">Telegram chat ID</label>
+    <label for="promoterChatId">Your Telegram chat ID</label>
     <input id="promoterChatId" type="text" inputmode="numeric" required autocomplete="off">
 
-    <button id="promoterSubmit" type="submit">Register promoter</button>
-    <button id="promoterBack" class="secondary" type="button">Back to website</button>
+    <p class="note">
+      Make sure you have opened your Telegram bot and pressed Start before registering. Your bot token is encrypted before being stored.
+    </p>
+
+    <button id="promoterSubmit" type="submit">Register my bot</button>
   </form>
 
-  <div id="promoterError" class="error"></div>
+  <p id="promoterError" class="error"></p>
 
   <div id="promoterResult" class="referral-result hidden">
     <h3>Registration successful</h3>
-    <p class="note">Keep this personal referral link private and share it with your intended applicants.</p>
+    <p>Your Telegram bot is connected. Your invitation has now been used and cannot be used by another bot.</p>
 
     <label>Your referral code</label>
     <input id="generatedCode" readonly>
@@ -168,11 +205,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <input id="generatedLink" readonly>
 
     <button id="copyReferral" type="button">Copy referral link</button>
-    <button id="finishPromoter" class="secondary" type="button">Return to website</button>
   </div>
 </section>
 
 <!-- LOAN DETAILS -->
+
 <section id="loan" class="panel hidden">
   <h2>Page 1 – Loan details</h2>
 
@@ -221,6 +258,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <!-- CUSTOMER DETAILS -->
+
 <section id="details" class="panel hidden">
   <h2>Page 2 – Customer details</h2>
 
@@ -245,6 +283,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <!-- PHONE AND CONSENT -->
+
 <section id="phone" class="panel hidden">
   <h2>Page 3 – Contact details and submission</h2>
 
@@ -268,7 +307,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <p id="applicationError" class="error"></p>
 </section>
 
-<!-- RESULT -->
+<!-- APPLICATION RESULT -->
+
 <section id="done" class="panel hidden">
   <h2 id="doneHeading">Application submitted</h2>
   <p id="doneText"></p>
@@ -296,7 +336,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 const $ = id => document.getElementById(id);
 
-let registrationToken = "";
+let adminToken = "";
+let invitationToken = "";
+
 let data = {
   language: "English",
   referralCode: new URLSearchParams(location.search).get("ref") || "",
@@ -304,7 +346,10 @@ let data = {
 };
 
 function show(id) {
-  ["cover","promoter","loan","details","phone","done"].forEach(section => {
+  [
+    "cover","promoter","invitePage",
+    "loan","details","phone","done"
+  ].forEach(section => {
     $(section).classList.toggle("hidden", section !== id);
   });
 }
@@ -314,7 +359,7 @@ function wait(on, message = "Please wait while we process your request.") {
   $("wait").classList.toggle("hidden", !on);
 }
 
-/* HIDDEN PROMOTER ENTRY: FIVE LOGO TAPS */
+/* ADMIN ACCESS: FIVE LOGO TAPS */
 
 let logoTapCount = 0;
 let logoTapTimer = null;
@@ -326,14 +371,13 @@ $("brandLogo").addEventListener("click", () => {
 
   if (logoTapCount >= 5) {
     logoTapCount = 0;
-    registrationToken = "";
+    adminToken = "";
 
     $("ownerSecret").value = "";
     $("unlockError").textContent = "";
-    $("promoterError").textContent = "";
+    $("invitationError").textContent = "";
+    $("adminPanel").classList.add("hidden");
     $("unlockForm").classList.remove("hidden");
-    $("promoterForm").classList.add("hidden");
-    $("promoterResult").classList.add("hidden");
 
     show("promoter");
     return;
@@ -344,7 +388,7 @@ $("brandLogo").addEventListener("click", () => {
   }, 2500);
 });
 
-/* OWNER UNLOCK */
+/* ADMIN UNLOCK */
 
 $("unlockForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -368,30 +412,114 @@ $("unlockForm").addEventListener("submit", async event => {
       throw new Error(result.error || "Authorization failed.");
     }
 
-    registrationToken = result.registrationToken;
+    adminToken = result.adminToken;
     $("ownerSecret").value = "";
 
     $("unlockForm").classList.add("hidden");
-    $("promoterForm").classList.remove("hidden");
+    $("adminPanel").classList.remove("hidden");
 
   } catch (error) {
     $("unlockError").textContent = error.message;
   } finally {
     $("unlockButton").disabled = false;
-    $("unlockButton").textContent = "Unlock registration";
+    $("unlockButton").textContent = "Unlock admin section";
   }
 });
 
-/* PROMOTER REGISTRATION */
+/* GENERATE INVITATION */
+
+$("generateInvitation").addEventListener("click", async () => {
+  $("invitationError").textContent = "";
+  $("generateInvitation").disabled = true;
+  $("generateInvitation").textContent = "Generating...";
+
+  try {
+    const response = await fetch("/api/promoter-invitations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adminToken })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Could not generate invitation.");
+    }
+
+    $("invitationLink").value = result.invitationUrl;
+    $("invitationResult").classList.remove("hidden");
+    $("copyInvitation").textContent = "Copy invitation link";
+
+  } catch (error) {
+    $("invitationError").textContent = error.message;
+
+    if (error.message.toLowerCase().includes("authorization")) {
+      adminToken = "";
+      $("adminPanel").classList.add("hidden");
+      $("unlockForm").classList.remove("hidden");
+    }
+  } finally {
+    $("generateInvitation").disabled = false;
+    $("generateInvitation").textContent = "Generate promoter invitation link";
+  }
+});
+
+$("copyInvitation").onclick = async () => {
+  const link = $("invitationLink").value;
+
+  try {
+    await navigator.clipboard.writeText(link);
+    $("copyInvitation").textContent = "Copied!";
+  } catch {
+    $("invitationLink").select();
+    $("copyInvitation").textContent = "Select and copy the link";
+  }
+};
+
+$("adminBack").onclick = () => {
+  adminToken = "";
+  show("cover");
+};
+
+/* PROMOTER INVITATION PAGE */
+
+async function checkInvitation() {
+  const params = new URLSearchParams(location.search);
+  invitationToken = params.get("token") || "";
+
+  if (!invitationToken) {
+    $("inviteChecking").textContent =
+      "A valid promoter invitation link is required.";
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      "/api/promoter-invitations/" + encodeURIComponent(invitationToken)
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.valid) {
+      throw new Error(result.error || "This invitation is invalid.");
+    }
+
+    $("inviteChecking").classList.add("hidden");
+    $("promoterForm").classList.remove("hidden");
+
+  } catch (error) {
+    $("inviteChecking").textContent = error.message;
+  }
+}
+
+/* REGISTER PROMOTER */
 
 $("promoterForm").addEventListener("submit", async event => {
   event.preventDefault();
 
-  if (!registrationToken) {
+  if (!invitationToken) {
     $("promoterError").textContent =
-      "Please unlock promoter registration again.";
-    $("promoterForm").classList.add("hidden");
-    $("unlockForm").classList.remove("hidden");
+      "A valid promoter invitation link is required.";
     return;
   }
 
@@ -404,7 +532,7 @@ $("promoterForm").addEventListener("submit", async event => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        registrationToken,
+        invitationToken,
         fullName: $("promoterName").value.trim(),
         botToken: $("promoterBotToken").value.trim(),
         chatId: $("promoterChatId").value.trim()
@@ -417,7 +545,7 @@ $("promoterForm").addEventListener("submit", async event => {
       throw new Error(result.error || "Registration failed.");
     }
 
-    registrationToken = "";
+    invitationToken = "";
     $("promoterBotToken").value = "";
     $("promoterChatId").value = "";
 
@@ -431,19 +559,9 @@ $("promoterForm").addEventListener("submit", async event => {
     $("promoterError").textContent = error.message;
   } finally {
     $("promoterSubmit").disabled = false;
-    $("promoterSubmit").textContent = "Register promoter";
+    $("promoterSubmit").textContent = "Register my bot";
   }
 });
-
-$("promoterBack").onclick = () => {
-  registrationToken = "";
-  show("cover");
-};
-
-$("finishPromoter").onclick = () => {
-  registrationToken = "";
-  show("cover");
-};
 
 $("copyReferral").onclick = async () => {
   const link = $("generatedLink").value;
@@ -548,7 +666,7 @@ function customerDetailsValid() {
   return true;
 }
 
-/* APPLICATION STATUS POLLING */
+/* APPLICATION STATUS */
 
 async function pollApplication(publicId) {
   const started = Date.now();
@@ -730,7 +848,13 @@ $("submitApp").onclick = async () => {
 /* INITIAL DISPLAY */
 
 calc();
-show("cover");
+
+if (location.pathname.replace(/\/+$/, "") === "/promoter-invite") {
+  show("invitePage");
+  checkInvitation();
+} else {
+  show("cover");
+}
 </script>
 
 </body>

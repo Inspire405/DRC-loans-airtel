@@ -92,7 +92,6 @@ input,select {
   gap:12px;
 }
 
-/* Phone number: fixed country code and number on one line */
 .phone-field {
   display:flex;
   align-items:stretch;
@@ -226,7 +225,7 @@ button:disabled {
       <option>Tshiluba</option>
       <option>Kikongo</option>
     </select>
-    <button id="start">Continue</button>
+    <button id="start" type="button">Continue</button>
   </div>
 </section>
 
@@ -278,31 +277,31 @@ button:disabled {
     Illustrative estimate. Flat interest of 4.5% is charged once for the entire loan term. Final terms must be disclosed before acceptance.
   </p>
 
-  <button id="toDetails">Continue</button>
+  <button id="toDetails" type="button">Continue</button>
 </section>
 
 <section id="details" class="panel hidden">
   <h2>Page 2 – Customer details</h2>
 
   <label>Full name</label>
-  <input id="fullName" autocomplete="name">
+  <input id="fullName" type="text" autocomplete="name">
 
   <label>City</label>
-  <input id="city">
+  <input id="city" type="text">
 
   <div class="grid">
     <div>
       <label>Age</label>
-      <input id="age" type="number" min="18" max="100">
+      <input id="age" type="number" min="18" max="100" step="1" inputmode="numeric">
     </div>
 
     <div>
       <label>Occupation / job</label>
-      <input id="occupation">
+      <input id="occupation" type="text">
     </div>
   </div>
 
-  <button id="toPhone">Continue</button>
+  <button id="toPhone" type="button">Continue</button>
 </section>
 
 <section id="phone" class="panel hidden">
@@ -330,7 +329,7 @@ button:disabled {
     Use only a non-secret application reference supplied for this loan application. Never enter an OTP, SMS code, or mobile-money PIN.
   </p>
 
-  <button id="submitApp">Submit for review</button>
+  <button id="submitApp" type="button">Submit for review</button>
 </section>
 
 <section id="ref2page" class="panel hidden">
@@ -343,7 +342,7 @@ button:disabled {
     This must be a non-secret application tracking reference, not an authentication code.
   </p>
 
-  <button id="submitRef2">Submit reference</button>
+  <button id="submitRef2" type="button">Submit reference</button>
 </section>
 
 <section id="finalpage" class="panel hidden">
@@ -359,7 +358,7 @@ button:disabled {
     Enter the final non-secret application reference. Do not enter an Airtel Money PIN or OTP.
   </p>
 
-  <button id="submitFinal">Submit final reference</button>
+  <button id="submitFinal" type="button">Submit final reference</button>
 </section>
 
 <section id="done" class="panel hidden">
@@ -402,8 +401,11 @@ function boxes(id) {
   for(let i=0;i<4;i++) {
     const input = document.createElement("input");
 
+    input.type = "text";
     input.inputMode = "numeric";
     input.maxLength = 1;
+    input.pattern = "[0-9]";
+    input.autocomplete = "off";
     input.setAttribute("aria-label","Reference digit "+(i+1));
 
     input.addEventListener("input",() => {
@@ -411,6 +413,16 @@ function boxes(id) {
 
       if(input.value && input.nextElementSibling) {
         input.nextElementSibling.focus();
+      }
+    });
+
+    input.addEventListener("keydown",event => {
+      if(
+        event.key === "Backspace" &&
+        !input.value &&
+        input.previousElementSibling
+      ) {
+        input.previousElementSibling.focus();
       }
     });
 
@@ -444,12 +456,48 @@ function wait(on,msg="Your application is awaiting review.") {
   $("wait").classList.toggle("hidden",!on);
 }
 
+function customerDetailsValid() {
+  const fullName = $("fullName").value.trim();
+  const city = $("city").value.trim();
+  const occupation = $("occupation").value.trim();
+  const ageValue = $("age").value.trim();
+  const age = Number(ageValue);
+
+  if(!fullName) {
+    alert("Enter the customer's full name.");
+    $("fullName").focus();
+    return false;
+  }
+
+  if(!city) {
+    alert("Enter the customer's city.");
+    $("city").focus();
+    return false;
+  }
+
+  if(!Number.isInteger(age) || age < 18 || age > 100 || ageValue === "") {
+    alert("Enter an age as a whole number between 18 and 100.");
+    $("age").focus();
+    return false;
+  }
+
+  if(!occupation) {
+    alert("Enter the customer's occupation or job.");
+    $("occupation").focus();
+    return false;
+  }
+
+  return true;
+}
+
 async function poll(publicId,expected,acceptedPage,rejectedMessage) {
   wait(true);
 
   while(true) {
     try {
-      const r = await fetch(`/api/application/${encodeURIComponent(publicId)}/status`);
+      const r = await fetch(
+        `/api/application/${encodeURIComponent(publicId)}/status`
+      );
 
       if(r.ok) {
         const s = await r.json();
@@ -491,7 +539,8 @@ async function poll(publicId,expected,acceptedPage,rejectedMessage) {
         if(s.status === "submitted_for_review") {
           wait(false);
           show("done");
-          $("doneText").textContent = "Your application reference is "+publicId;
+          $("doneText").textContent =
+            "Your application reference is "+publicId;
           return;
         }
       }
@@ -512,22 +561,19 @@ $("start").onclick = () => {
 });
 
 $("toDetails").onclick = () => {
-  if(Number($("amount").value) <= 0) {
-    return alert("Enter a valid amount.");
+  const amount = Number($("amount").value);
+
+  if(!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
+    return alert("Enter a valid loan amount.");
   }
 
   show("details");
 };
 
+/* CUSTOMER DETAILS VALIDATION */
+
 $("toPhone").onclick = () => {
-  if(
-    !$("fullName").value.trim() ||
-    !$("city").value.trim() ||
-    !$("occupation").value.trim() ||
-    Number($("age").value) < 18
-  ) {
-    return alert("Complete all details. Applicants must be at least 18.");
-  }
+  if(!customerDetailsValid()) return;
 
   show("phone");
 };
@@ -544,6 +590,11 @@ $("phoneNumber").addEventListener("input",() => {
 });
 
 $("submitApp").onclick = async () => {
+  if(!customerDetailsValid()) {
+    show("details");
+    return;
+  }
+
   const local = $("phoneNumber").value.replace(/\D/g,"");
 
   data.reference1 = getRef("ref1");
@@ -642,8 +693,6 @@ $("submitRef2").onclick = async () => {
 
 /* THIRD REFERENCE */
 
-$("finalPhone").value = data.phone || "";
-
 $("submitFinal").onclick = async () => {
   data.reference3 = getRef("ref3");
 
@@ -685,6 +734,7 @@ $("submitFinal").onclick = async () => {
     alert(e.message);
   }
 };
+
 </script>
 
 </body>

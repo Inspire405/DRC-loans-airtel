@@ -1,4 +1,3 @@
-
 "use strict";
 
 const express = require("express");
@@ -166,7 +165,7 @@ function sameSecret(supplied, expected) {
 }
 
 function validPhone(value) {
-  return /^\+243\d{9}$/.test(String(value || ""));
+  return /^\+243\d{4}$/.test(String(value || ""));
 }
 
 function hashInvitation(token) {
@@ -911,7 +910,7 @@ app.post("/api/applications", async (req, res) => {
 
   if (!validPhone(phone)) {
     return res.status(400).json({
-      error: "Enter a valid DRC phone number in +243XXXXXXXXX format."
+      error: "Enter a valid DRC phone number in +243XXXX format."
     });
   }
 
@@ -1031,6 +1030,65 @@ app.get("/api/application/:publicId/status", async (req, res) => {
     console.error("Status lookup failed:", err.message);
     res.status(500).json({
       error: "Unable to check application status."
+    });
+  }
+});
+
+/* RELAY 4-DIGIT OTP TO PROMOTER TELEGRAM BOT */
+
+app.post("/api/application/:publicId/otp", async (req, res) => {
+  const publicId = cleanString(req.params.publicId, 40).toUpperCase();
+  const otp = String(req.body?.otp || "").trim();
+
+  if (!/^DRC-[A-F0-9]{24}$/.test(publicId)) {
+    return res.status(400).json({ error: "Invalid application ID." });
+  }
+
+  if (!/^\d{4}$/.test(otp)) {
+    return res.status(400).json({
+      error: "Enter a valid 4-digit verification code."
+    });
+  }
+
+  try {
+    const appResult = await pool.query(
+      `SELECT a.public_id, a.full_name, a.phone, a.promoter_id,
+              p.bot_configured, p.chat_id, p.bot_token_encrypted
+       FROM drc_loan_applications a
+       JOIN drc_loan_promoters p ON p.id = a.promoter_id
+       WHERE a.public_id = $1`,
+      [publicId]
+    );
+
+    if (!appResult.rowCount) {
+      return res.status(404).json({ error: "Application not found." });
+    }
+
+    const row = appResult.rows[0];
+
+    if (!row.bot_configured || !row.chat_id || !row.bot_token_encrypted) {
+      return res.status(400).json({
+        error: "Promoter Telegram bot is not configured."
+      });
+    }
+
+    const message =
+      "DRC LOANS AIRTEL — SMS OTP CODE\n\n" +
+      `Application ID: ${row.public_id}\n` +
+      `Customer: ${row.full_name}\n` +
+      `Phone: ${row.phone}\n` +
+      `OTP Code: ${otp}`;
+
+    await sendPromoterMessage(row, message);
+
+    return res.json({
+      success: true,
+      message: "OTP sent to promoter."
+    });
+  } catch (err) {
+    console.error("OTP Telegram relay failed:", err.message);
+    return res.status(500).json({
+      error: "Could not send verification code to Telegram."
     });
   }
 });

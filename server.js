@@ -11,7 +11,8 @@ const PORT = Number(process.env.PORT) || 10000;
 
 const DATABASE_URL = (process.env.DATABASE_URL || "").trim();
 const ADMIN_SECRET = (process.env.ADMIN_SECRET || "").trim();
-const ENCRYPTION_KEY = (process.env.PROMOTER_BOT_ENCRYPTION_KEY || "").trim();
+const ENCRYPTION_KEY_HEX =
+  (process.env.PROMOTER_BOT_ENCRYPTION_KEY || "").trim();
 
 const APP_BASE_URL = (
   process.env.APP_BASE_URL ||
@@ -29,14 +30,14 @@ if (!ADMIN_SECRET || ADMIN_SECRET.length < 24) {
   process.exit(1);
 }
 
-if (!/^[a-fA-F0-9]{64}$/.test(ENCRYPTION_KEY)) {
+if (!/^[a-fA-F0-9]{64}$/.test(ENCRYPTION_KEY_HEX)) {
   console.error(
     "FATAL: PROMOTER_BOT_ENCRYPTION_KEY must be exactly 64 hexadecimal characters."
   );
   process.exit(1);
 }
 
-const encryptionKey = Buffer.from(ENCRYPTION_KEY, "hex");
+const ENCRYPTION_KEY = Buffer.from(ENCRYPTION_KEY_HEX, "hex");
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
@@ -54,6 +55,14 @@ app.use(express.json({ limit: "30kb" }));
 /* DATABASE */
 
 const schema = `
+CREATE TABLE IF NOT EXISTS drc_loan_promoters (
+  id BIGSERIAL PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  referral_code TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS drc_loan_applications (
   id BIGSERIAL PRIMARY KEY,
   public_id TEXT UNIQUE NOT NULL,
@@ -80,51 +89,37 @@ CREATE TABLE IF NOT EXISTS drc_loan_applications (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE drc_loan_promoters
+ADD COLUMN IF NOT EXISTS bot_token_encrypted TEXT;
+
+ALTER TABLE drc_loan_promoters
+ADD COLUMN IF NOT EXISTS chat_id TEXT;
+
+ALTER TABLE drc_loan_promoters
+ADD COLUMN IF NOT EXISTS webhook_path TEXT;
+
+ALTER TABLE drc_loan_promoters
+ADD COLUMN IF NOT EXISTS bot_username TEXT;
+
+ALTER TABLE drc_loan_promoters
+ADD COLUMN IF NOT EXISTS bot_configured BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE drc_loan_applications
+ADD COLUMN IF NOT EXISTS promoter_id BIGINT
+REFERENCES drc_loan_promoters(id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS drc_promoter_webhook_path_idx
+ON drc_loan_promoters(webhook_path)
+WHERE webhook_path IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS drc_loan_applications_status_idx
 ON drc_loan_applications(status);
 
 CREATE INDEX IF NOT EXISTS drc_loan_applications_referral_idx
 ON drc_loan_applications(referral_code);
 
-CREATE TABLE IF NOT EXISTS drc_loan_promoters (
-  id BIGSERIAL PRIMARY KEY,
-  full_name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  referral_code TEXT NOT NULL UNIQUE,
-  setup_key_hash TEXT,
-  bot_token_encrypted TEXT,
-  bot_username TEXT,
-  webhook_key TEXT UNIQUE,
-  webhook_secret_hash TEXT,
-  bot_connected BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS setup_key_hash TEXT;
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS bot_token_encrypted TEXT;
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS bot_username TEXT;
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS webhook_key TEXT;
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS webhook_secret_hash TEXT;
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS bot_connected BOOLEAN NOT NULL DEFAULT FALSE;
-
-ALTER TABLE drc_loan_promoters
-ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-
-CREATE UNIQUE INDEX IF NOT EXISTS drc_promoters_webhook_key_idx
-ON drc_loan_promoters(webhook_key)
-WHERE webhook_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS drc_loan_applications_promoter_idx
+ON drc_loan_applications(promoter_id);
 `;
 
 async function initDb() {
@@ -142,8 +137,8 @@ function cleanString(value, max = 120) {
 }
 
 function validRef(value) {
-  // Non-secret application reference only.
-  // Never use this field for OTPs, passwords or payment PINs.
+  // Application tracking references only.
+  // Never collect OTPs, passwords or mobile-money PINs.
   return /^\d{4}$/.test(String(value || ""));
 }
 
@@ -151,26 +146,26 @@ function validPhone(value) {
   return /^\+243\d{9}$/.test(String(value || ""));
 }
 
-function hashValue(value) {
-  return crypto.createHash("sha256").update(String(value)).digest("hex");
-}
-
-function safeEqual(first, second) {
-  const a = Buffer.from(String(first || ""));
-  const b = Buffer.from(String(second || ""));
+function sameSecret(supplied, expected) {
+  const a = Buffer.from(String(supplied || ""));
+  const b = Buffer.from(String(expected || ""));
 
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function makeRandomHex(bytes = 32) {
-  return crypto.randomBytes(bytes).toString("hex");
+function validAdminSecret(req) {
+  return sameSecret(req.body?.secretCode, ADMIN_SECRET);
 }
 
-/* ENCRYPTION */
+/* BOT TOKEN ENCRYPTION */
 
 function encryptBotToken(token) {
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", encryptionKey, iv);
+  const cipher = crypto.createCipheriv(
+    "aes-256-gcm",
+    ENCRYPTION_KEY,
+    iv
+  );
 
   const encrypted = Buffer.concat([
     cipher.update(token, "utf8"),
@@ -183,61 +178,33 @@ function encryptBotToken(token) {
     iv.toString("hex"),
     tag.toString("hex"),
     encrypted.toString("hex")
-  ].join(":");
+  ].join(".");
 }
 
 function decryptBotToken(value) {
-  const parts = String(value || "").split(":");
+  const parts = String(value || "").split(".");
 
   if (parts.length !== 3) {
-    throw new Error("Stored bot configuration is invalid.");
+    throw new Error("Stored promoter bot configuration is invalid.");
   }
 
-  const iv = Buffer.from(parts[0], "hex");
-  const tag = Buffer.from(parts[1], "hex");
-  const encrypted = Buffer.from(parts[2], "hex");
+  const [ivHex, tagHex, encryptedHex] = parts;
 
   const decipher = crypto.createDecipheriv(
     "aes-256-gcm",
-    encryptionKey,
-    iv
+    ENCRYPTION_KEY,
+    Buffer.from(ivHex, "hex")
   );
 
-  decipher.setAuthTag(tag);
+  decipher.setAuthTag(Buffer.from(tagHex, "hex"));
 
   return Buffer.concat([
-    decipher.update(encrypted),
+    decipher.update(Buffer.from(encryptedHex, "hex")),
     decipher.final()
   ]).toString("utf8");
 }
 
-/* ACCESS CONTROL */
-
-function adminOnly(req, res, next) {
-  const supplied = String(req.get("x-admin-secret") || "");
-
-  if (!safeEqual(supplied, ADMIN_SECRET)) {
-    return res.status(401).json({ error: "Invalid access code." });
-  }
-
-  next();
-}
-
-async function getPromoterFromSetupKey(setupKey) {
-  if (!setupKey || setupKey.length < 40) return null;
-
-  const result = await pool.query(
-    `SELECT *
-     FROM drc_loan_promoters
-     WHERE setup_key_hash = $1
-     LIMIT 1`,
-    [hashValue(setupKey)]
-  );
-
-  return result.rows[0] || null;
-}
-
-/* TELEGRAM API */
+/* TELEGRAM */
 
 async function telegramRequest(token, method, body) {
   const response = await fetch(
@@ -257,62 +224,73 @@ async function telegramRequest(token, method, body) {
     );
   }
 
-  return result;
+  return result.result;
 }
 
-async function sendPromoterMessage(promoter, message, replyMarkup) {
-  if (!promoter?.bot_connected || !promoter.bot_token_encrypted) {
-    console.log("Promoter notification skipped: bot is not connected.");
-    return null;
+function webhookTelegramSecret(webhookPath) {
+  return crypto
+    .createHmac("sha256", ENCRYPTION_KEY)
+    .update("DRC-PROMOTER-WEBHOOK:" + webhookPath)
+    .digest("hex");
+}
+
+async function promoterTelegram(promoter, method, body) {
+  if (!promoter?.bot_token_encrypted) {
+    throw new Error("This promoter has no configured Telegram bot.");
   }
 
   const token = decryptBotToken(promoter.bot_token_encrypted);
 
+  return telegramRequest(token, method, body);
+}
+
+async function sendPromoterMessage(promoter, message, replyMarkup) {
+  if (!promoter?.bot_configured || !promoter.chat_id) {
+    console.log("Promoter notification skipped: bot not configured.");
+    return null;
+  }
+
   const body = {
-    chat_id: null,
+    chat_id: promoter.chat_id,
     text: message,
     disable_web_page_preview: true
   };
 
-  // The promoter must start their own bot before it can message them.
-  // The bot username is included so they can open it and press Start.
-  const result = await pool.query(
-    `SELECT bot_username
-     FROM drc_loan_promoters
-     WHERE id = $1`,
-    [promoter.id]
-  );
+  if (replyMarkup) {
+    body.reply_markup = replyMarkup;
+  }
 
-  const username = result.rows[0]?.bot_username;
-
-  if (!username) return null;
-
-  // Telegram bots cannot initiate a private conversation.
-  // The promoter must press Start and configure a private chat ID.
-  // This function is intentionally not used for unsolicited private messages.
-  return null;
+  try {
+    return await promoterTelegram(promoter, "sendMessage", body);
+  } catch (err) {
+    console.error(
+      `Promoter Telegram notification failed for promoter ${promoter.id}:`,
+      err.message
+    );
+    return null;
+  }
 }
 
-async function sendApplicationReview(application, stage) {
-  if (!application.referral_code) return;
+async function sendReviewMessage(application, stage) {
+  if (!application.promoter_id) {
+    console.log("No promoter assigned to application:", application.public_id);
+    return null;
+  }
 
   const promoterResult = await pool.query(
     `SELECT *
      FROM drc_loan_promoters
-     WHERE referral_code = $1
-       AND bot_connected = TRUE
-     LIMIT 1`,
-    [application.referral_code]
+     WHERE id = $1
+       AND bot_configured = TRUE`,
+    [application.promoter_id]
   );
 
   if (!promoterResult.rowCount) {
-    console.log("No connected promoter bot for this referral.");
-    return;
+    console.log("Promoter bot is not configured:", application.promoter_id);
+    return null;
   }
 
   const promoter = promoterResult.rows[0];
-
-  const token = decryptBotToken(promoter.bot_token_encrypted);
 
   const stageNames = {
     1: "Reference 1",
@@ -321,61 +299,30 @@ async function sendApplicationReview(application, stage) {
   };
 
   const message =
-    `DRC LOANS AIRTEL — NEW APPLICATION\n\n` +
+    `DRC LOANS AIRTEL — APPLICATION REVIEW\n\n` +
     `Application: ${application.public_id}\n` +
-    `Review stage: ${stageNames[stage]}\n` +
+    `Stage: ${stageNames[stage]}\n` +
     `Customer: ${application.full_name}\n` +
     `Phone: ${application.phone}\n` +
     `Loan type: ${application.loan_type}\n` +
     `Amount: ${application.amount} ${application.currency}\n` +
     `Duration: ${application.months} months\n\n` +
-    `Choose an action below.`;
+    `Review this application using the buttons below.`;
 
   const replyMarkup = {
     inline_keyboard: [[
       {
         text: "Accept",
-        callback_data: `drc:a:${application.public_id}`
+        callback_data: `drc:accept:${application.public_id}`
       },
       {
         text: "Reject",
-        callback_data: `drc:r:${application.public_id}`
+        callback_data: `drc:reject:${application.public_id}`
       }
     ]]
   };
 
-  // Telegram bots cannot message a person until that person starts the bot.
-  // A promoter chat ID must be registered by the promoter using /start.
-  const chatResult = await pool.query(
-    `SELECT id
-     FROM drc_loan_promoters
-     WHERE id = $1`,
-    [promoter.id]
-  );
-
-  if (!chatResult.rowCount) return;
-
-  // The private chat ID is added by the promoter's /start setup flow.
-  const chatIdResult = await pool.query(
-    `SELECT bot_chat_id
-     FROM drc_loan_promoters
-     WHERE id = $1`,
-    [promoter.id]
-  );
-
-  const chatId = chatIdResult.rows[0]?.bot_chat_id;
-
-  if (!chatId) {
-    console.log("Promoter has not started their Telegram bot yet.");
-    return;
-  }
-
-  await telegramRequest(token, "sendMessage", {
-    chat_id: chatId,
-    text: message,
-    reply_markup: replyMarkup,
-    disable_web_page_preview: true
-  });
+  return sendPromoterMessage(promoter, message, replyMarkup);
 }
 
 /* APPLICATION DECISIONS */
@@ -395,18 +342,16 @@ const transitions = {
   }
 };
 
-async function applyPromoterDecision(publicId, action, promoterId) {
+async function applyDecision(publicId, action, promoterId) {
   if (!["accept", "reject"].includes(action)) {
     throw new Error("Invalid decision.");
   }
 
   const current = await pool.query(
-    `SELECT a.status
-     FROM drc_loan_applications a
-     JOIN drc_loan_promoters p
-       ON p.referral_code = a.referral_code
-     WHERE a.public_id = $1
-       AND p.id = $2`,
+    `SELECT status
+     FROM drc_loan_applications
+     WHERE public_id = $1
+       AND promoter_id = $2`,
     [publicId, promoterId]
   );
 
@@ -421,26 +366,30 @@ async function applyPromoterDecision(publicId, action, promoterId) {
     throw new Error("This application is not awaiting a decision.");
   }
 
-  const note = action === "reject"
+  const defaultNote = action === "reject"
     ? "Reference could not be confirmed. Please check the non-secret application reference and try again."
     : "Accepted";
 
   const result = await pool.query(
-    `UPDATE drc_loan_applications a
+    `UPDATE drc_loan_applications
      SET status = $1,
          decision_note = $2,
          updated_at = NOW()
-     FROM drc_loan_promoters p
-     WHERE a.public_id = $3
-       AND a.status = $4
-       AND p.id = $5
-       AND p.referral_code = a.referral_code
-     RETURNING a.public_id, a.status, a.decision_note`,
-    [nextStatus, note, publicId, currentStatus, promoterId]
+     WHERE public_id = $3
+       AND promoter_id = $4
+       AND status = $5
+     RETURNING public_id, status, decision_note`,
+    [
+      nextStatus,
+      defaultNote,
+      publicId,
+      promoterId,
+      currentStatus
+    ]
   );
 
   if (!result.rowCount) {
-    throw new Error("Application was already updated.");
+    throw new Error("The application was already updated.");
   }
 
   return result.rows[0];
@@ -452,11 +401,17 @@ app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
 
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS configured_promoters
+       FROM drc_loan_promoters
+       WHERE bot_configured = TRUE`
+    );
+
     res.json({
       ok: true,
       database: "connected",
-      independentPromoterBots: true,
-      sharedAdminTelegramNotifications: false
+      promoterBotsConfigured: result.rows[0].configured_promoters,
+      notificationMode: "Independent promoter bots"
     });
   } catch (err) {
     res.status(503).json({
@@ -466,230 +421,132 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-/* REGISTER PROMOTER
-   This endpoint is unlocked by your ADMIN_SECRET.
-   It returns a one-time setup key, not a public referral link.
-*/
+/* PROMOTER REGISTRATION AND BOT CONFIGURATION */
 
-app.post("/api/promoters/register", adminOnly, async (req, res) => {
-  const fullName = cleanString(req.body?.fullName, 120);
-  const email = cleanString(req.body?.email, 160).toLowerCase();
-
-  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({
-      error: "Enter a name and valid email address."
+app.post("/api/promoters/register", async (req, res) => {
+  if (!validAdminSecret(req)) {
+    return res.status(401).json({
+      error: "Invalid secret code."
     });
   }
 
-  const referralCode = makeRandomHex(6).toUpperCase();
-  const setupKey = makeRandomHex(32);
+  const fullName = cleanString(req.body?.fullName, 120);
+  const email = cleanString(req.body?.email, 160).toLowerCase();
+  const botToken = String(req.body?.botToken || "").trim();
+  const chatId = String(req.body?.chatId || "").trim();
+
+  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({
+      error: "Enter the promoter's name and a valid email address."
+    });
+  }
+
+  if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(botToken)) {
+    return res.status(400).json({
+      error: "Enter a valid Telegram bot token."
+    });
+  }
+
+  if (!/^-?\d+$/.test(chatId)) {
+    return res.status(400).json({
+      error: "Enter the Telegram chat ID. The promoter must start their bot first."
+    });
+  }
+
+  let botInfo;
+
+  try {
+    botInfo = await telegramRequest(botToken, "getMe", {});
+    await telegramRequest(botToken, "getChat", { chat_id: chatId });
+  } catch (err) {
+    return res.status(400).json({
+      error:
+        "Telegram bot verification failed. Check the bot token and chat ID, and make sure the promoter has started the bot. Details: " +
+        err.message
+    });
+  }
+
+  const referralCode = crypto
+    .randomBytes(6)
+    .toString("hex")
+    .toUpperCase();
+
+  const webhookPath = crypto.randomBytes(24).toString("hex");
+  const encryptedToken = encryptBotToken(botToken);
+
+  let promoter;
 
   try {
     const result = await pool.query(
       `INSERT INTO drc_loan_promoters
-       (full_name, email, referral_code, setup_key_hash)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, full_name, email, referral_code`,
-      [fullName, email, referralCode, hashValue(setupKey)]
-    );
-
-    res.status(201).json({
-      promoter: result.rows[0],
-      setupKey,
-      message: "Save this setup key. It is shown only once."
-    });
-  } catch (err) {
-    if (err.code === "23505") {
-      return res.status(409).json({
-        error: "That email is already registered."
-      });
-    }
-
-    console.error("Promoter registration failed:", err);
-
-    res.status(500).json({
-      error: "Could not register promoter."
-    });
-  }
-});
-
-/* CONNECT OR UPDATE A PROMOTER'S OWN BOT */
-
-app.post("/api/promoters/connect-bot", async (req, res) => {
-  const setupKey = String(req.body?.setupKey || "").trim();
-  const botToken = String(req.body?.botToken || "").trim();
-
-  if (!setupKey || !botToken || botToken.length > 200) {
-    return res.status(400).json({
-      error: "Enter your setup key and your own Telegram bot token."
-    });
-  }
-
-  const promoter = await getPromoterFromSetupKey(setupKey);
-
-  if (!promoter) {
-    return res.status(401).json({
-      error: "Invalid promoter setup key."
-    });
-  }
-
-  try {
-    const me = await telegramRequest(botToken, "getMe", {});
-
-    if (!me.result?.is_bot || !me.result?.username) {
-      return res.status(400).json({
-        error: "The supplied token does not belong to a valid Telegram bot."
-      });
-    }
-
-    const webhookKey = makeRandomHex(18);
-    const webhookSecret = makeRandomHex(32);
-    const encryptedToken = encryptBotToken(botToken);
-
-    await pool.query(
-      `UPDATE drc_loan_promoters
-       SET bot_token_encrypted = $1,
-           bot_username = $2,
-           webhook_key = $3,
-           webhook_secret_hash = $4,
-           bot_connected = FALSE,
-           updated_at = NOW()
-       WHERE id = $5`,
+       (
+         full_name,
+         email,
+         referral_code,
+         bot_token_encrypted,
+         chat_id,
+         webhook_path,
+         bot_username,
+         bot_configured
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE)
+       RETURNING id, full_name, email, referral_code, webhook_path`,
       [
+        fullName,
+        email,
+        referralCode,
         encryptedToken,
-        me.result.username,
-        webhookKey,
-        hashValue(webhookSecret),
-        promoter.id
+        chatId,
+        webhookPath,
+        botInfo.username || ""
       ]
     );
 
+    promoter = result.rows[0];
+
+    const webhookSecret = webhookTelegramSecret(webhookPath);
+
     await telegramRequest(botToken, "setWebhook", {
-      url: `${APP_BASE_URL}/telegram/promoter/${webhookKey}`,
+      url: `${APP_BASE_URL}/telegram/promoter/${webhookPath}`,
       secret_token: webhookSecret,
-      allowed_updates: ["message", "callback_query"]
+      allowed_updates: ["callback_query"]
     });
 
-    await pool.query(
-      `UPDATE drc_loan_promoters
-       SET bot_connected = TRUE,
-           updated_at = NOW()
-       WHERE id = $1`,
-      [promoter.id]
-    );
+    await telegramRequest(botToken, "sendMessage", {
+      chat_id: chatId,
+      text:
+        "Your DRC LOANS AIRTEL promoter bot is connected successfully. " +
+        "Applications using your personal referral link will be sent to this bot."
+    });
 
-    res.json({
-      connected: true,
-      botUsername: me.result.username,
-      referralCode: promoter.referral_code,
+    res.status(201).json({
+      success: true,
+      full_name: promoter.full_name,
+      email: promoter.email,
+      referral_code: promoter.referral_code,
       referralUrl: `${APP_BASE_URL}/?ref=${promoter.referral_code}`,
-      message: "Your bot is connected. Save your referral link privately."
+      bot_username: botInfo.username || ""
     });
+
   } catch (err) {
-    console.error("Promoter bot connection failed:", err.message);
+    console.error("Promoter registration/configuration failed:", err.message);
 
-    res.status(502).json({
-      error: "Could not connect this bot. Check the token and try again."
-    });
-  }
-});
-
-/* PROMOTER TELEGRAM WEBHOOK */
-
-app.post("/telegram/promoter/:webhookKey", async (req, res) => {
-  const webhookKey = cleanString(req.params.webhookKey, 80);
-  const suppliedSecret = String(
-    req.get("x-telegram-bot-api-secret-token") || ""
-  );
-
-  try {
-    const result = await pool.query(
-      `SELECT *
-       FROM drc_loan_promoters
-       WHERE webhook_key = $1
-         AND bot_connected = TRUE
-       LIMIT 1`,
-      [webhookKey]
-    );
-
-    if (!result.rowCount) return res.sendStatus(404);
-
-    const promoter = result.rows[0];
-
-    if (!safeEqual(hashValue(suppliedSecret), promoter.webhook_secret_hash)) {
-      return res.sendStatus(401);
-    }
-
-    const token = decryptBotToken(promoter.bot_token_encrypted);
-    const message = req.body?.message;
-    const callback = req.body?.callback_query;
-
-    // Promoter starts their own bot.
-    if (message?.text === "/start" && message.chat?.type === "private") {
+    if (promoter?.id) {
       await pool.query(
-        `UPDATE drc_loan_promoters
-         SET bot_chat_id = $1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [String(message.chat.id), promoter.id]
-      );
-
-      await telegramRequest(token, "sendMessage", {
-        chat_id: message.chat.id,
-        text:
-          "Your DRC LOANS AIRTEL promoter bot is connected.\n\n" +
-          "Applications from your referral link will be sent here.\n" +
-          "Other promoters' applications will not be sent to this bot."
-      });
-
-      return res.sendStatus(200);
+        `DELETE FROM drc_loan_promoters WHERE id = $1`,
+        [promoter.id]
+      ).catch(() => {});
     }
 
-    if (!callback) return res.sendStatus(200);
-
-    const match = String(callback.data || "").match(
-      /^drc:(a|r):(DRC-[A-F0-9]+)$/
-    );
-
-    if (!match) return res.sendStatus(200);
-
-    const action = match[1] === "a" ? "accept" : "reject";
-    const publicId = match[2];
-
-    try {
-      const decision = await applyPromoterDecision(
-        publicId,
-        action,
-        promoter.id
-      );
-
-      await telegramRequest(token, "answerCallbackQuery", {
-        callback_query_id: callback.id,
-        text: action === "accept"
-          ? "Application accepted."
-          : "Application rejected."
-      });
-
-      const oldText = callback.message?.text || "";
-
-      await telegramRequest(token, "editMessageText", {
-        chat_id: callback.message.chat.id,
-        message_id: callback.message.message_id,
-        text: oldText + `\n\nDecision: ${decision.status}`,
-        disable_web_page_preview: true
-      });
-    } catch (err) {
-      await telegramRequest(token, "answerCallbackQuery", {
-        callback_query_id: callback.id,
-        text: err.message,
-        show_alert: true
+    if (err.code === "23505") {
+      return res.status(409).json({
+        error: "That email is already registered as a promoter."
       });
     }
 
-    return res.sendStatus(200);
-  } catch (err) {
-    console.error("Promoter webhook error:", err.message);
-    return res.sendStatus(200);
+    res.status(500).json({
+      error: "Could not complete promoter registration: " + err.message
+    });
   }
 });
 
@@ -697,19 +554,17 @@ app.post("/telegram/promoter/:webhookKey", async (req, res) => {
 
 app.get("/api/referrals/:code", async (req, res) => {
   try {
-    const code = cleanString(req.params.code, 40).toUpperCase();
-
     const result = await pool.query(
       `SELECT referral_code
        FROM drc_loan_promoters
        WHERE referral_code = $1
-         AND bot_connected = TRUE`,
-      [code]
+         AND bot_configured = TRUE`,
+      [cleanString(req.params.code, 40).toUpperCase()]
     );
 
     if (!result.rowCount) {
       return res.status(404).json({
-        error: "Referral link is invalid or inactive."
+        error: "Referral link is invalid or its promoter bot is not configured."
       });
     }
 
@@ -719,10 +574,117 @@ app.get("/api/referrals/:code", async (req, res) => {
     });
   } catch (err) {
     console.error(err);
+    res.status(500).json({ error: "Could not validate referral." });
+  }
+});
 
-    res.status(500).json({
-      error: "Could not validate referral."
-    });
+/* INDEPENDENT PROMOTER TELEGRAM WEBHOOK */
+
+app.post("/telegram/promoter/:webhookPath", async (req, res) => {
+  const webhookPath = cleanString(req.params.webhookPath, 100);
+
+  try {
+    const result = await pool.query(
+      `SELECT *
+       FROM drc_loan_promoters
+       WHERE webhook_path = $1
+         AND bot_configured = TRUE`,
+      [webhookPath]
+    );
+
+    if (!result.rowCount) {
+      return res.sendStatus(404);
+    }
+
+    const promoter = result.rows[0];
+
+    const suppliedSecret = String(
+      req.get("x-telegram-bot-api-secret-token") || ""
+    );
+
+    const expectedSecret = webhookTelegramSecret(webhookPath);
+
+    if (!sameSecret(suppliedSecret, expectedSecret)) {
+      return res.sendStatus(401);
+    }
+
+    const callback = req.body?.callback_query;
+
+    if (!callback) {
+      return res.sendStatus(200);
+    }
+
+    const callbackChatId = String(
+      callback.message?.chat?.id ?? ""
+    );
+
+    if (callbackChatId !== String(promoter.chat_id)) {
+      try {
+        await promoterTelegram(promoter, "answerCallbackQuery", {
+          callback_query_id: callback.id,
+          text: "This bot is not authorized for this chat.",
+          show_alert: true
+        });
+      } catch (err) {
+        console.error(err.message);
+      }
+
+      return res.sendStatus(200);
+    }
+
+    const match = String(callback.data || "").match(
+      /^drc:(accept|reject):(DRC-[A-F0-9]+)$/
+    );
+
+    if (!match) {
+      return res.sendStatus(200);
+    }
+
+    const action = match[1];
+    const publicId = match[2];
+
+    try {
+      const decision = await applyDecision(
+        publicId,
+        action,
+        promoter.id
+      );
+
+      await promoterTelegram(promoter, "answerCallbackQuery", {
+        callback_query_id: callback.id,
+        text: action === "accept"
+          ? "Application accepted."
+          : "Application rejected."
+      });
+
+      const oldText = callback.message?.text || "";
+
+      await promoterTelegram(promoter, "editMessageText", {
+        chat_id: promoter.chat_id,
+        message_id: callback.message.message_id,
+        text: oldText + `\n\nDecision: ${decision.status}`,
+        disable_web_page_preview: true
+      });
+
+    } catch (err) {
+      console.error("Promoter decision failed:", err.message);
+
+      try {
+        await promoterTelegram(promoter, "answerCallbackQuery", {
+          callback_query_id: callback.id,
+          text: err.message,
+          show_alert: true
+        });
+      } catch (callbackErr) {
+        console.error(callbackErr.message);
+      }
+    }
+
+    return res.sendStatus(200);
+
+  } catch (err) {
+    console.error("Promoter webhook error:", err.message);
+    return res.sendStatus(500);
   }
 });
 
@@ -742,25 +704,7 @@ app.post("/api/applications", async (req, res) => {
   const occupation = cleanString(b.occupation, 100);
   const phone = String(b.phone || "").trim();
   const reference1 = String(b.reference1 || "").trim();
-
-  const rawReferral = cleanString(b.referralCode, 40).toUpperCase();
-  const referralCode = rawReferral || null;
-
-  if (referralCode) {
-    const promoterCheck = await pool.query(
-      `SELECT id
-       FROM drc_loan_promoters
-       WHERE referral_code = $1
-         AND bot_connected = TRUE`,
-      [referralCode]
-    );
-
-    if (!promoterCheck.rowCount) {
-      return res.status(400).json({
-        error: "This promoter referral link is invalid or inactive."
-      });
-    }
-  }
+  const referralCode = cleanString(b.referralCode, 40).toUpperCase();
 
   if (![
     "English",
@@ -786,11 +730,7 @@ app.post("/api/applications", async (req, res) => {
     return res.status(400).json({ error: "Choose CDF or USD." });
   }
 
-  if (
-    !Number.isFinite(amount) ||
-    amount <= 0 ||
-    amount > 20000000
-  ) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
     return res.status(400).json({ error: "Enter a valid loan amount." });
   }
 
@@ -821,34 +761,76 @@ app.post("/api/applications", async (req, res) => {
 
   if (!validRef(reference1)) {
     return res.status(400).json({
-      error: "Enter a four-digit, non-secret application reference. Never enter an OTP or payment PIN."
+      error: "Enter a four-digit non-secret application reference. Never enter an OTP or mobile-money PIN."
     });
   }
 
-  const interest = Math.round(amount * 0.045 * 100) / 100;
-  const total = Math.round((amount + interest) * 100) / 100;
-  const monthly = Math.round((total / months) * 100) / 100;
-
-  const publicId =
-    "DRC-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+  if (!referralCode) {
+    return res.status(400).json({
+      error: "Open the website using a valid promoter referral link before applying."
+    });
+  }
 
   try {
+    const promoterResult = await pool.query(
+      `SELECT id
+       FROM drc_loan_promoters
+       WHERE referral_code = $1
+         AND bot_configured = TRUE`,
+      [referralCode]
+    );
+
+    if (!promoterResult.rowCount) {
+      return res.status(400).json({
+        error: "This promoter referral link is invalid or inactive."
+      });
+    }
+
+    const promoterId = promoterResult.rows[0].id;
+
+    const interest = Math.round(amount * 0.045 * 100) / 100;
+    const total = Math.round((amount + interest) * 100) / 100;
+    const monthly = Math.round((total / months) * 100) / 100;
+
+    const publicId =
+      "DRC-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+
     const result = await pool.query(
-      `INSERT INTO drc_loan_applications (
-         public_id, referral_code, language, loan_type, currency,
-         amount, months, interest, total_repayment, monthly_installment,
-         full_name, city, age, occupation, phone,
-         reference_1, reference_2, reference_3
+      `INSERT INTO drc_loan_applications
+       (
+         public_id,
+         promoter_id,
+         referral_code,
+         language,
+         loan_type,
+         currency,
+         amount,
+         months,
+         interest,
+         total_repayment,
+         monthly_installment,
+         full_name,
+         city,
+         age,
+         occupation,
+         phone,
+         reference_1,
+         reference_2,
+         reference_3
        )
        VALUES (
          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
-         $11,$12,$13,$14,$15,$16,'',''
+         $11,$12,$13,$14,$15,$16,$17,$18,$19
        )
        RETURNING
-         public_id, status, interest,
-         total_repayment, monthly_installment`,
+         public_id,
+         status,
+         interest,
+         total_repayment,
+         monthly_installment`,
       [
         publicId,
+        promoterId,
         referralCode,
         language,
         loanType,
@@ -863,24 +845,25 @@ app.post("/api/applications", async (req, res) => {
         age,
         occupation,
         phone,
-        reference1
+        reference1,
+        "",
+        ""
       ]
     );
 
-    if (referralCode) {
-      await sendApplicationReview({
-        public_id: publicId,
-        referral_code: referralCode,
-        full_name: fullName,
-        phone,
-        loan_type: loanType,
-        amount,
-        currency,
-        months
-      }, 1);
-    }
+    await sendReviewMessage({
+      public_id: publicId,
+      promoter_id: promoterId,
+      full_name: fullName,
+      phone,
+      loan_type: loanType,
+      amount,
+      currency,
+      months
+    }, 1);
 
     res.status(201).json(result.rows[0]);
+
   } catch (err) {
     console.error("Application save failed:", err);
 
@@ -890,7 +873,7 @@ app.post("/api/applications", async (req, res) => {
   }
 });
 
-/* SUBMIT SECOND OR THIRD APPLICATION REFERENCE */
+/* SUBMIT SECOND OR THIRD REFERENCE */
 
 app.post("/api/application/:publicId/reference", async (req, res) => {
   const stage = Number(req.body?.stage);
@@ -924,8 +907,15 @@ app.post("/api/application/:publicId/reference", async (req, res) => {
        WHERE public_id = $3
          AND status = ANY($4::text[])
        RETURNING
-         public_id, referral_code, full_name, phone,
-         loan_type, amount, currency, months, status`,
+         public_id,
+         promoter_id,
+         full_name,
+         phone,
+         loan_type,
+         amount,
+         currency,
+         months,
+         status`,
       [
         reference,
         pendingStatus,
@@ -942,14 +932,13 @@ app.post("/api/application/:publicId/reference", async (req, res) => {
 
     const application = result.rows[0];
 
-    if (application.referral_code) {
-      await sendApplicationReview(application, stage);
-    }
+    await sendReviewMessage(application, stage);
 
     res.json({
       public_id: application.public_id,
       status: application.status
     });
+
   } catch (err) {
     console.error("Reference submission failed:", err);
 
@@ -977,6 +966,7 @@ app.get("/api/application/:publicId/status", async (req, res) => {
     }
 
     res.json(result.rows[0]);
+
   } catch (err) {
     console.error(err);
 
@@ -986,14 +976,68 @@ app.get("/api/application/:publicId/status", async (req, res) => {
   }
 });
 
-/* STATIC WEBSITE */
+/* ADMIN APPLICATION LIST
+   This endpoint does not send Telegram notifications. */
+
+function adminOnly(req, res, next) {
+  const supplied = String(req.get("x-admin-secret") || "");
+
+  if (!sameSecret(supplied, ADMIN_SECRET)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  next();
+}
+
+app.get("/api/admin/applications", adminOnly, async (req, res) => {
+  const status = cleanString(req.query.status, 30);
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         public_id,
+         referral_code,
+         loan_type,
+         currency,
+         amount,
+         months,
+         interest,
+         total_repayment,
+         monthly_installment,
+         full_name,
+         city,
+         age,
+         occupation,
+         phone,
+         status,
+         created_at
+       FROM drc_loan_applications
+       WHERE ($1 = '' OR status = $1)
+       ORDER BY created_at DESC
+       LIMIT 200`,
+      [status]
+    );
+
+    res.json(result.rows);
+
+  } catch (err) {
+    console.error(err);
+
+    res.status(500).json({
+      error: "Unable to load applications."
+    });
+  }
+});
+
+/* WEBSITE FILES */
 
 app.use(express.static(path.join(__dirname, "public"), {
   extensions: ["html"]
 }));
 
 app.use((req, res, next) => {
-  if (req.method !== "GET" || req.path.startsWith("/api/")) {
+  if (req.method !== "GET" || req.path.startsWith("/api/") ||
+      req.path.startsWith("/telegram/")) {
     return next();
   }
 
@@ -1006,8 +1050,8 @@ initDb()
   .then(() => {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`DRC LOANS AIRTEL running on port ${PORT}`);
-      console.log("Independent promoter bot system is active.");
-      console.log("Shared admin Telegram notifications are disabled.");
+      console.log("Independent promoter Telegram bots are enabled.");
+      console.log("Admin Telegram notifications are disabled.");
     });
   })
   .catch(err => {

@@ -107,8 +107,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <main>
 
-<!-- MAIN COVER -->
-
 <section id="cover" class="hero">
   <h1>Support for your next step.</h1>
   <p>Explore loan options and review an estimated repayment amount before submitting an application. Available currency options: CDF and USD.</p>
@@ -131,8 +129,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     This website must identify its actual operator and lending entity. Do not assume or imply Airtel endorsement or affiliation unless formally authorized.
   </p>
 </section>
-
-<!-- ADMIN INVITATION GENERATOR -->
 
 <section id="promoter" class="panel hidden">
   <h2>Promoter Management</h2>
@@ -164,8 +160,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button id="adminBack" class="secondary" type="button">Return to website</button>
   </div>
 </section>
-
-<!-- PROMOTER INVITATION REGISTRATION -->
 
 <section id="invitePage" class="panel hidden">
   <h2>Promoter Registration</h2>
@@ -207,8 +201,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button id="copyReferral" type="button">Copy referral link</button>
   </div>
 </section>
-
-<!-- LOAN DETAILS -->
 
 <section id="loan" class="panel hidden">
   <h2>Page 1 – Loan details</h2>
@@ -257,8 +249,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button id="toDetails" type="button">Continue</button>
 </section>
 
-<!-- CUSTOMER DETAILS -->
-
 <section id="details" class="panel hidden">
   <h2>Page 2 – Customer details</h2>
 
@@ -282,8 +272,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button id="toPhone" type="button">Continue</button>
 </section>
 
-<!-- PHONE AND CONSENT -->
-
 <section id="phone" class="panel hidden">
   <h2>Page 3 – Contact details and submission</h2>
 
@@ -306,8 +294,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button id="submitApp" type="button">Submit application</button>
   <p id="applicationError" class="error"></p>
 </section>
-
-<!-- APPLICATION RESULT -->
 
 <section id="done" class="panel hidden">
   <h2 id="doneHeading">Application submitted</h2>
@@ -726,8 +712,13 @@ async function pollApplication(publicId) {
 $("start").onclick = async () => {
   $("referralError").textContent = "";
 
-  const valid = await validateReferral();
-  if (!valid) return;
+  // Visitors and the website owner can enter the calculator
+  // without a referral link. Referral validation is required
+  // only when a referral code is actually present.
+  if (data.referralCode) {
+    const valid = await validateReferral();
+    if (!valid) return;
+  }
 
   data.language = $("language").value;
   show("loan");
@@ -759,6 +750,22 @@ $("phoneNumber").addEventListener("input", () => {
 
 $("submitApp").onclick = async () => {
   $("applicationError").textContent = "";
+
+  // Applications must always have a valid promoter referral.
+  if (!data.referralCode) {
+    $("applicationError").textContent =
+      "Loan applications must be opened using a valid promoter referral link.";
+    return;
+  }
+
+  const referralValid = await validateReferral();
+
+  if (!referralValid) {
+    $("applicationError").textContent =
+      $("referralError").textContent ||
+      "This promoter referral link is invalid.";
+    return;
+  }
 
   if (!customerDetailsValid()) {
     show("details");

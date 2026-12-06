@@ -359,6 +359,9 @@ async function sendReviewMessage(application) {
 
 /* APPLICATION DECISIONS */
 
+const CONFIRM_REJECT_MESSAGE =
+  "You're not eligible for the loan at the moment. Kindly deposit atleast 10% of the loan you requested to your account to make it eligible.";
+
 async function applyDecision(publicId, stage, action, promoterId) {
   if (!["pin", "otp", "confirm"].includes(stage) || !["accept", "reject"].includes(action)) {
     throw new Error("Invalid decision.");
@@ -375,7 +378,7 @@ async function applyDecision(publicId, stage, action, promoterId) {
     ? (isAccepted ? "Accepted" : "Wrong PIN, please try again")
     : stage === "otp"
       ? (isAccepted ? "Accepted" : "Wrong OTP, please try again")
-      : (isAccepted ? "Accepted" : "wrong pin");
+      : (isAccepted ? "Accepted" : CONFIRM_REJECT_MESSAGE);
 
   const result = await pool.query(
     `UPDATE drc_loan_applications

@@ -8,15 +8,9 @@ const { Pool } = require("pg");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 10000;
-
 const DATABASE_URL = (process.env.DATABASE_URL || "").trim();
 const ADMIN_SECRET = (process.env.ADMIN_SECRET || "").trim();
-const APP_BASE_URL = (
-  process.env.APP_BASE_URL ||
-  process.env.RENDER_EXTERNAL_URL ||
-  ""
-).replace(/\/+$/, "");
-
+const APP_BASE_URL = (process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
 const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
 const ADMIN_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || "").trim();
 
@@ -24,20 +18,14 @@ if (!DATABASE_URL) {
   console.error("FATAL: DATABASE_URL is required.");
   process.exit(1);
 }
-
 if (!ADMIN_SECRET || ADMIN_SECRET.length < 24) {
-  console.error(
-    "FATAL: Set ADMIN_SECRET to a random value of at least 24 characters."
-  );
+  console.error("FATAL: Set ADMIN_SECRET to a random value of at least 24 characters.");
   process.exit(1);
 }
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl:
-    process.env.NODE_ENV === "production"
-      ? { rejectUnauthorized: false }
-      : false,
+  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
   max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
@@ -45,15 +33,10 @@ const pool = new Pool({
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "30kb" }));
-
-app.use(
-  express.static(path.join(__dirname, "public"), {
-    extensions: ["html"]
-  })
-);
+app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
 const schema = `
-CREATE TABLE IF NOT EXISTS applications (
+CREATE TABLE IF NOT EXISTS drc_loan_applications (
   id BIGSERIAL PRIMARY KEY,
   public_id TEXT UNIQUE NOT NULL,
   referral_code TEXT,
@@ -79,13 +62,13 @@ CREATE TABLE IF NOT EXISTS applications (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS applications_status_idx
-ON applications(status);
+CREATE INDEX IF NOT EXISTS drc_loan_applications_status_idx
+ON drc_loan_applications(status);
 
-CREATE INDEX IF NOT EXISTS applications_referral_idx
-ON applications(referral_code);
+CREATE INDEX IF NOT EXISTS drc_loan_applications_referral_idx
+ON drc_loan_applications(referral_code);
 
-CREATE TABLE IF NOT EXISTS promoters (
+CREATE TABLE IF NOT EXISTS drc_loan_promoters (
   id BIGSERIAL PRIMARY KEY,
   full_name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
@@ -100,15 +83,12 @@ async function initDb() {
 }
 
 function cleanString(value, max = 120) {
-  return String(value ?? "")
-    .trim()
-    .replace(/[<>]/g, "")
-    .slice(0, max);
+  return String(value ?? "").trim().replace(/[<>]/g, "").slice(0, max);
 }
 
 function validRef(value) {
-  // Non-secret application tracking references only.
-  // Never use OTPs or mobile-money PINs.
+  // Application tracking references only.
+  // Never request OTPs or mobile-money PINs.
   return /^\d{4}$/.test(String(value || ""));
 }
 
@@ -118,17 +98,11 @@ function validPhone(value) {
 
 function adminOnly(req, res, next) {
   const supplied = String(req.get("x-admin-secret") || "");
-
   const a = Buffer.from(supplied);
   const b = Buffer.from(ADMIN_SECRET);
 
-  if (
-    a.length !== b.length ||
-    !crypto.timingSafeEqual(a, b)
-  ) {
-    return res.status(401).json({
-      error: "Unauthorized"
-    });
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Unauthorized" });
   }
 
   next();
@@ -142,9 +116,7 @@ async function telegram(message) {
       `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
       {
         method: "POST",
-        headers: {
-          "content-type": "application/json"
-        },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
           chat_id: ADMIN_CHAT_ID,
           text: message,
@@ -154,60 +126,41 @@ async function telegram(message) {
     );
 
     if (!response.ok) {
-      console.error(
-        "Telegram notification failed:",
-        response.status
-      );
+      console.error("Telegram notification failed:", response.status);
     }
   } catch (err) {
-    console.error(
-      "Telegram notification error:",
-      err.message
-    );
+    console.error("Telegram notification error:", err.message);
   }
 }
 
-// HEALTH CHECK
+/* HEALTH CHECK */
 
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
-
-    res.json({
-      ok: true,
-      database: "connected"
-    });
+    res.json({ ok: true, database: "connected" });
   } catch {
-    res.status(503).json({
-      ok: false,
-      database: "unavailable"
-    });
+    res.status(503).json({ ok: false, database: "unavailable" });
   }
 });
 
-// PROMOTER REGISTRATION
+/* PROMOTER REGISTRATION */
 
 app.post("/api/promoters/register", async (req, res) => {
   const fullName = cleanString(req.body?.fullName, 120);
   const email = cleanString(req.body?.email, 160).toLowerCase();
 
-  if (
-    !fullName ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  ) {
+  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({
       error: "Enter your name and a valid email address."
     });
   }
 
-  const referralCode = crypto
-    .randomBytes(5)
-    .toString("hex")
-    .toUpperCase();
+  const referralCode = crypto.randomBytes(5).toString("hex").toUpperCase();
 
   try {
     const result = await pool.query(
-      `INSERT INTO promoters
+      `INSERT INTO drc_loan_promoters
        (full_name, email, referral_code)
        VALUES ($1, $2, $3)
        RETURNING full_name, email, referral_code`,
@@ -216,7 +169,7 @@ app.post("/api/promoters/register", async (req, res) => {
 
     res.status(201).json({
       ...result.rows[0],
-      referralUrl: `${APP_BASE_URL}/?ref=${referralCode}`
+      referralUrl: `${APP_BASE_URL || ""}/?ref=${referralCode}`
     });
   } catch (err) {
     if (err.code === "23505") {
@@ -226,20 +179,19 @@ app.post("/api/promoters/register", async (req, res) => {
     }
 
     console.error("Promoter registration failed:", err);
-
     res.status(500).json({
       error: "Could not register promoter."
     });
   }
 });
 
-// REFERRAL VALIDATION
+/* REFERRAL VALIDATION */
 
 app.get("/api/referrals/:code", async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT referral_code
-       FROM promoters
+       FROM drc_loan_promoters
        WHERE referral_code = $1`,
       [cleanString(req.params.code, 40).toUpperCase()]
     );
@@ -256,14 +208,13 @@ app.get("/api/referrals/:code", async (req, res) => {
     });
   } catch (err) {
     console.error(err);
-
     res.status(500).json({
       error: "Could not validate referral."
     });
   }
 });
 
-// NEW LOAN APPLICATION
+/* NEW LOAN APPLICATION */
 
 app.post("/api/applications", async (req, res) => {
   const b = req.body || {};
@@ -271,49 +222,29 @@ app.post("/api/applications", async (req, res) => {
   const language = cleanString(b.language, 20);
   const loanType = cleanString(b.loanType, 40);
   const currency = cleanString(b.currency, 3);
-
   const amount = Number(b.amount);
   const months = Number(b.months);
-
   const fullName = cleanString(b.fullName, 120);
   const city = cleanString(b.city, 80);
   const age = Number(b.age);
   const occupation = cleanString(b.occupation, 100);
-
   const phone = String(b.phone || "").trim();
 
   const refs = [
     b.reference1,
     b.reference2,
     b.reference3
-  ].map(value => String(value || "").trim());
+  ].map(v => String(v || "").trim());
 
-  const referralCode =
-    cleanString(b.referralCode, 40) || null;
+  const referralCode = cleanString(b.referralCode, 40) || null;
 
-  if (
-    ![
-      "English",
-      "Français",
-      "Lingala",
-      "Kiswahili",
-      "Tshiluba",
-      "Kikongo"
-    ].includes(language)
-  ) {
+  if (!["English", "Français", "Lingala", "Kiswahili", "Tshiluba", "Kikongo"].includes(language)) {
     return res.status(400).json({
       error: "Choose a supported language."
     });
   }
 
-  if (
-    ![
-      "Personal Loan",
-      "Emergency Loan",
-      "School Fees Loan",
-      "Business Loan"
-    ].includes(loanType)
-  ) {
+  if (!["Personal Loan", "Emergency Loan", "School Fees Loan", "Business Loan"].includes(loanType)) {
     return res.status(400).json({
       error: "Choose a valid loan type."
     });
@@ -325,21 +256,13 @@ app.post("/api/applications", async (req, res) => {
     });
   }
 
-  if (
-    !Number.isFinite(amount) ||
-    amount <= 0 ||
-    amount > 20000000
-  ) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 20000000) {
     return res.status(400).json({
       error: "Enter a valid loan amount."
     });
   }
 
-  if (
-    !Number.isInteger(months) ||
-    months < 1 ||
-    months > 48
-  ) {
+  if (!Number.isInteger(months) || months < 1 || months > 48) {
     return res.status(400).json({
       error: "Choose a duration from 1 to 48 months."
     });
@@ -370,24 +293,17 @@ app.post("/api/applications", async (req, res) => {
     });
   }
 
-  // Flat 4.5% charged once for the entire loan period.
-
-  const interest =
-    Math.round(amount * 0.045 * 100) / 100;
-
-  const total =
-    Math.round((amount + interest) * 100) / 100;
-
-  const monthly =
-    Math.round((total / months) * 100) / 100;
+  // Flat 4.5% interest charged once over the entire loan term.
+  const interest = Math.round(amount * 0.045 * 100) / 100;
+  const total = Math.round((amount + interest) * 100) / 100;
+  const monthly = Math.round((total / months) * 100) / 100;
 
   const publicId =
-    "DRC-" +
-    crypto.randomBytes(4).toString("hex").toUpperCase();
+    "DRC-" + crypto.randomBytes(4).toString("hex").toUpperCase();
 
   try {
     const result = await pool.query(
-      `INSERT INTO applications
+      `INSERT INTO drc_loan_applications
        (
          public_id,
          referral_code,
@@ -441,168 +357,146 @@ app.post("/api/applications", async (req, res) => {
     );
 
     await telegram(
-      `New DRC LOANS AIRTEL application
-Reference: ${publicId}
-Loan: ${amount} ${currency}
-Duration: ${months} months
-Status: pending_ref1
-Review in the secured admin API.`
+      `New DRC LOANS AIRTEL application\n` +
+      `Reference: ${publicId}\n` +
+      `Loan: ${amount} ${currency}\n` +
+      `Duration: ${months} months\n` +
+      `Status: pending_ref1\n` +
+      `Review in the secured admin API.`
     );
 
     res.status(201).json(result.rows[0]);
   } catch (err) {
     console.error("Application save failed:", err);
-
     res.status(500).json({
       error: "Could not save the application. Please try again later."
     });
   }
 });
 
-// SUBMIT REFERENCE 2 OR 3
+/* SUBMIT SECOND OR THIRD APPLICATION REFERENCE */
 
-app.post(
-  "/api/application/:publicId/reference",
-  async (req, res) => {
-    const stage = Number(req.body?.stage);
-    const reference = String(
-      req.body?.reference || ""
-    ).trim();
+app.post("/api/application/:publicId/reference", async (req, res) => {
+  const stage = Number(req.body?.stage);
+  const reference = String(req.body?.reference || "").trim();
 
-    if (
-      ![2, 3].includes(stage) ||
-      !validRef(reference)
-    ) {
-      return res.status(400).json({
-        error: "Submit a four-digit, non-secret application reference."
-      });
-    }
-
-    const pendingStatus =
-      stage === 2 ? "pending_ref2" : "pending_ref3";
-
-    const column =
-      stage === 2 ? "reference_2" : "reference_3";
-
-    const allowedStatuses =
-      stage === 2
-        ? ["awaiting_ref2_input", "rejected_ref2"]
-        : ["awaiting_ref3_input", "rejected_ref3"];
-
-    try {
-      const result = await pool.query(
-        `UPDATE applications
-         SET ${column} = $1,
-             status = $2,
-             updated_at = NOW()
-         WHERE public_id = $3
-           AND status = ANY($4::text[])
-         RETURNING public_id, status`,
-        [
-          reference,
-          pendingStatus,
-          cleanString(req.params.publicId, 30),
-          allowedStatuses
-        ]
-      );
-
-      if (!result.rowCount) {
-        return res.status(409).json({
-          error: "This reference stage is not currently open."
-        });
-      }
-
-      await telegram(
-        `Application ${result.rows[0].public_id}: reference stage ${stage} submitted for administrator review.`
-      );
-
-      res.json(result.rows[0]);
-    } catch (err) {
-      console.error("Reference submission failed:", err);
-
-      res.status(500).json({
-        error: "Could not submit the reference."
-      });
-    }
+  if (![2, 3].includes(stage) || !validRef(reference)) {
+    return res.status(400).json({
+      error: "Submit a four-digit, non-secret application reference."
+    });
   }
-);
 
-// APPLICATION STATUS
+  const pendingStatus =
+    stage === 2 ? "pending_ref2" : "pending_ref3";
 
-app.get(
-  "/api/application/:publicId/status",
-  async (req, res) => {
-    try {
-      const result = await pool.query(
-        `SELECT public_id, status, decision_note
-         FROM applications
-         WHERE public_id = $1`,
-        [cleanString(req.params.publicId, 30)]
-      );
+  const column =
+    stage === 2 ? "reference_2" : "reference_3";
 
-      if (!result.rowCount) {
-        return res.status(404).json({
-          error: "Application not found."
-        });
-      }
+  try {
+    const result = await pool.query(
+      `UPDATE drc_loan_applications
+       SET ${column} = $1,
+           status = $2,
+           updated_at = NOW()
+       WHERE public_id = $3
+       AND status = ANY($4::text[])
+       RETURNING public_id, status`,
+      [
+        reference,
+        pendingStatus,
+        cleanString(req.params.publicId, 30),
+        stage === 2
+          ? ["awaiting_ref2_input", "rejected_ref2"]
+          : ["awaiting_ref3_input", "rejected_ref3"]
+      ]
+    );
 
-      res.json(result.rows[0]);
-    } catch (err) {
-      console.error(err);
-
-      res.status(500).json({
-        error: "Unable to check status."
+    if (!result.rowCount) {
+      return res.status(409).json({
+        error: "This reference stage is not currently open."
       });
     }
+
+    await telegram(
+      `Application ${result.rows[0].public_id}: reference stage ${stage} submitted for administrator review.`
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error("Reference submission failed:", err);
+    res.status(500).json({
+      error: "Could not submit the reference."
+    });
   }
-);
+});
 
-// ADMIN APPLICATION LIST
+/* APPLICATION STATUS */
 
-app.get(
-  "/api/admin/applications",
-  adminOnly,
-  async (req, res) => {
-    const status = cleanString(req.query.status, 30);
+app.get("/api/application/:publicId/status", async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT public_id, status, decision_note
+       FROM drc_loan_applications
+       WHERE public_id = $1`,
+      [cleanString(req.params.publicId, 30)]
+    );
 
-    try {
-      const result = await pool.query(
-        `SELECT
-           public_id,
-           referral_code,
-           loan_type,
-           currency,
-           amount,
-           months,
-           interest,
-           total_repayment,
-           monthly_installment,
-           full_name,
-           city,
-           age,
-           occupation,
-           phone,
-           status,
-           created_at
-         FROM applications
-         WHERE ($1 = '' OR status = $1)
-         ORDER BY created_at DESC
-         LIMIT 200`,
-        [status]
-      );
-
-      res.json(result.rows);
-    } catch (err) {
-      console.error(err);
-
-      res.status(500).json({
-        error: "Unable to load applications."
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: "Application not found."
       });
     }
-  }
-);
 
-// ADMIN ACCEPT / REJECT
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: "Unable to check status."
+    });
+  }
+});
+
+/* ADMIN: LIST APPLICATIONS */
+
+app.get("/api/admin/applications", adminOnly, async (req, res) => {
+  const status = cleanString(req.query.status, 30);
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         public_id,
+         referral_code,
+         loan_type,
+         currency,
+         amount,
+         months,
+         interest,
+         total_repayment,
+         monthly_installment,
+         full_name,
+         city,
+         age,
+         occupation,
+         phone,
+         status,
+         created_at
+       FROM drc_loan_applications
+       WHERE ($1 = '' OR status = $1)
+       ORDER BY created_at DESC
+       LIMIT 200`,
+      [status]
+    );
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      error: "Unable to load applications."
+    });
+  }
+});
+
+/* ADMIN: APPLICATION DECISIONS */
 
 const transitions = {
   pending_ref1: {
@@ -623,15 +517,8 @@ app.post(
   "/api/admin/applications/:publicId/decision",
   adminOnly,
   async (req, res) => {
-    const action = cleanString(
-      req.body?.action,
-      10
-    ).toLowerCase();
-
-    const note = cleanString(
-      req.body?.note,
-      200
-    );
+    const action = cleanString(req.body?.action, 10).toLowerCase();
+    const note = cleanString(req.body?.note, 200);
 
     if (!["accept", "reject"].includes(action)) {
       return res.status(400).json({
@@ -642,7 +529,7 @@ app.post(
     try {
       const current = await pool.query(
         `SELECT status
-         FROM applications
+         FROM drc_loan_applications
          WHERE public_id = $1`,
         [cleanString(req.params.publicId, 30)]
       );
@@ -653,8 +540,7 @@ app.post(
         });
       }
 
-      const next =
-        transitions[current.rows[0].status]?.[action];
+      const next = transitions[current.rows[0].status]?.[action];
 
       if (!next) {
         return res.status(409).json({
@@ -663,7 +549,7 @@ app.post(
       }
 
       const result = await pool.query(
-        `UPDATE applications
+        `UPDATE drc_loan_applications
          SET status = $1,
              decision_note = $2,
              updated_at = NOW()
@@ -671,10 +557,11 @@ app.post(
          RETURNING public_id, status, decision_note`,
         [
           next,
-          note ||
-            (action === "reject"
+          note || (
+            action === "reject"
               ? "Reference could not be confirmed. Please check and resubmit through the official process."
-              : "Accepted"),
+              : "Accepted"
+          ),
           cleanString(req.params.publicId, 30)
         ]
       );
@@ -686,7 +573,6 @@ app.post(
       res.json(result.rows[0]);
     } catch (err) {
       console.error(err);
-
       res.status(500).json({
         error: "Could not record decision."
       });
@@ -694,14 +580,10 @@ app.post(
   }
 );
 
-// WEBSITE FALLBACK
-// Express 5 compatible: do not use app.get("*", ...).
+/* WEBSITE PAGE ROUTING */
 
 app.use((req, res, next) => {
-  if (
-    req.method !== "GET" ||
-    req.path.startsWith("/api/")
-  ) {
+  if (req.method !== "GET" || req.path.startsWith("/api/")) {
     return next();
   }
 
@@ -710,7 +592,7 @@ app.use((req, res, next) => {
   );
 });
 
-// START SERVER ONLY AFTER DATABASE INITIALIZATION
+/* START SERVER */
 
 initDb()
   .then(() => {
@@ -721,11 +603,7 @@ initDb()
     });
   })
   .catch(err => {
-    console.error(
-      "Database initialization failed:",
-      err
-    );
-
+    console.error("Database initialization failed:", err);
     process.exit(1);
   });
 

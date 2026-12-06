@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#d71920"><title>DRC LOANS AIRTEL</title>
+<style>
+:root{--red:#d71920;--navy:#10234b;--muted:#667085;--line:#e5e7eb}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f5f7fb;color:#172033}
+header{background:var(--red);color:white;padding:18px max(20px,calc((100% - 980px)/2));font-weight:800;letter-spacing:.4px}
+main{max-width:980px;margin:24px auto;padding:0 16px}.hero{background:linear-gradient(120deg,#b90f19,#e72a30 55%,#12264f);color:white;border-radius:22px;padding:34px 26px;box-shadow:0 12px 35px #17203320}
+.hero h1{font-size:clamp(28px,5vw,46px);margin:0 0 10px}.hero p{max-width:620px;line-height:1.55}
+.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:22px;margin-top:18px;box-shadow:0 5px 20px #1720330b}
+h2{margin:0 0 16px;color:var(--navy)}label{display:block;font-weight:700;font-size:14px;margin:13px 0 6px}
+input,select{width:100%;padding:13px;border:1px solid #cfd5df;border-radius:10px;font-size:16px;background:white}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+button{border:0;border-radius:11px;padding:14px 20px;background:var(--red);color:white;font-weight:700;font-size:16px;cursor:pointer;margin-top:18px}
+button.secondary{background:#eef1f6;color:var(--navy)}button:disabled{opacity:.5;cursor:not-allowed}
+.hidden{display:none!important}.summary{background:#fff5f5;border:1px solid #ffd5d7;padding:15px;border-radius:12px;line-height:1.8}
+.note{color:var(--muted);font-size:13px;line-height:1.5}.refboxes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.refboxes input{text-align:center;font-size:24px;font-weight:700}
+.wait{position:fixed;inset:0;background:#ffffffed;z-index:9;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+.spinner{width:48px;height:48px;border:5px solid #f4c5c7;border-top-color:var(--red);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 18px}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.hero{padding:25px 20px}.panel{padding:18px}}
+</style></head>
+<body>
+<header>DRC LOANS AIRTEL</header>
+<main>
+<section id="cover" class="hero">
+<h1>Support for your next step.</h1><p>Explore loan options and review the repayment amount before submitting an application. Available currency options: CDF and USD.</p>
+<div class="panel" style="color:#172033;max-width:430px">
+<label for="language">Choose your language</label><select id="language"><option>English</option><option>Français</option><option>Lingala</option><option>Kiswahili</option><option>Tshiluba</option><option>Kikongo</option></select>
+<button id="start">Continue</button>
+</div></section>
+
+<section id="loan" class="panel hidden"><h2>Page 1 – Loan details</h2>
+<div class="grid">
+<div><label>Loan type</label><select id="loanType"><option>Personal Loan</option><option>Emergency Loan</option><option>School Fees Loan</option><option>Business Loan</option></select></div>
+<div><label>Currency</label><select id="currency"><option value="CDF">CDF (FC)</option><option value="USD">USD ($)</option></select></div>
+<div><label>Loan amount</label><input id="amount" type="number" min="1" step="0.01" value="100000"></div>
+<div><label>Number of months</label><select id="months"><option>3</option><option selected>6</option><option>9</option><option>12</option><option>18</option><option>24</option><option>36</option><option>48</option></select></div></div>
+<div class="summary" id="calc"></div><p class="note">Illustrative estimate. Flat interest of 4.5% is charged once for the entire loan term. Final terms must be disclosed before acceptance.</p>
+<button id="toDetails">Continue</button></section>
+
+<section id="details" class="panel hidden"><h2>Page 2 – Customer details</h2>
+<label>Full name</label><input id="fullName" autocomplete="name">
+<label>City</label><input id="city">
+<div class="grid"><div><label>Age</label><input id="age" type="number" min="18" max="100"></div><div><label>Occupation / job</label><input id="occupation"></div></div>
+<button id="toPhone">Continue</button></section>
+
+<section id="phone" class="panel hidden"><h2>Page 3 – Phone and file reference 1</h2>
+<label>Airtel DRC phone number</label><div class="grid"><div><input value="+243" disabled aria-label="Country code"></div><div><input id="phoneNumber" type="tel" placeholder="9-digit number"></div></div>
+<label>File reference 1 – four digits</label><div class="refboxes" id="ref1"></div>
+<p class="note">Use only a non-secret application reference supplied for this loan application. Never enter an OTP, SMS code, or mobile-money PIN.</p>
+<button id="submitApp">Submit for review</button></section>
+
+<section id="ref2page" class="panel hidden"><h2>Page 4 – Verification: file reference 2</h2>
+<label>Enter file reference 2</label><div class="refboxes" id="ref2"></div>
+<p class="note">This must be a non-secret application tracking reference, not an authentication code.</p>
+<button id="submitRef2">Submit reference</button></section>
+
+<section id="finalpage" class="panel hidden"><h2>Page 5 – Final confirmation</h2>
+<label>Phone number (carried forward)</label><input id="finalPhone" disabled>
+<label>File reference 3 – four digits</label><div class="refboxes" id="ref3"></div>
+<p class="note">Enter the final non-secret application reference. Do not enter an Airtel Money PIN or OTP.</p>
+<button id="submitFinal">Submit final reference</button></section>
+
+<section id="done" class="panel hidden"><h2>Application submitted</h2><p id="doneText"></p><p class="note">Submission is not a loan approval or money transfer. Wait for an official decision and review the written loan terms before accepting.</p></section>
+</main>
+<div id="wait" class="wait hidden"><div><div class="spinner"></div><h2>Please wait</h2><p id="waitText">Your application is being submitted securely.</p></div></div>
+<script>
+const $=id=>document.getElementById(id);let data={language:"English",referralCode:new URLSearchParams(location.search).get("ref")||"",reference1:"",reference2:"",reference3:""};
+function show(id){["cover","loan","details","phone","ref2page","finalpage","done"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+function boxes(id){$(id).innerHTML="";for(let i=0;i<4;i++){const input=document.createElement("input");input.inputMode="numeric";input.maxLength=1;input.setAttribute("aria-label","Reference digit "+(i+1));input.addEventListener("input",()=>{input.value=input.value.replace(/\\D/g,"").slice(-1);if(input.value&&input.nextElementSibling)input.nextElementSibling.focus()});$(id).append(input)}}
+function getRef(id){return [...$(id).querySelectorAll("input")].map(x=>x.value).join("")}
+function calc(){const amount=Math.max(0,Number($("amount").value)||0),interest=amount*.045,total=amount+interest,months=Number($("months").value);$("calc").innerHTML=`Loan amount: ${amount.toLocaleString()} ${$("currency").value}<br>Interest (4.5% once): ${interest.toLocaleString(undefined,{maximumFractionDigits:2})} ${$("currency").value}<br><b>Total repayment: ${total.toLocaleString(undefined,{maximumFractionDigits:2})} ${$("currency").value}</b><br>Monthly instalment: ${(total/months).toLocaleString(undefined,{maximumFractionDigits:2})} ${$("currency").value}`}
+function wait(on,msg="Your application is awaiting review."){$("waitText").textContent=msg;$("wait").classList.toggle("hidden",!on)}
+async function poll(publicId,expected,acceptedPage,rejectedMessage){wait(true);while(true){try{const r=await fetch(`/api/application/${encodeURIComponent(publicId)}/status`);if(r.ok){const s=await r.json();if(s.status===expected){wait(false);show(acceptedPage);return}if(s.status.startsWith("rejected_")){wait(false);alert(rejectedMessage||"The reference could not be confirmed. Please check the non-secret application reference and try again.");if(s.status==="rejected_ref1")show("phone");else if(s.status==="rejected_ref2")show("ref2page");else show("finalpage");return}if(s.status==="awaiting_ref2_input" || s.status==="awaiting_ref3_input"){wait(false);show(s.status==="awaiting_ref2_input"?"ref2page":"finalpage");return}
+if(s.status==="submitted_for_review"){wait(false);show("done");$("doneText").textContent="Your application reference is "+publicId;return}}}catch(e){}await new Promise(r=>setTimeout(r,4000))}}
+$("start").onclick=()=>{data.language=$("language").value;show("loan");calc()};
+["amount","months","currency"].forEach(id=>$(id).addEventListener("input",calc));
+$("toDetails").onclick=()=>{if(Number($("amount").value)<=0)return alert("Enter a valid amount.");show("details")};
+$("toPhone").onclick=()=>{if(!$("fullName").value.trim()||!$("city").value.trim()||!$("occupation").value.trim()||Number($("age").value)<18)return alert("Complete all details. Applicants must be at least 18.");show("phone")};
+boxes("ref1");boxes("ref2");boxes("ref3");
+$("submitApp").onclick=async()=>{const local=$("phoneNumber").value.replace(/\\D/g,"");data.reference1=getRef("ref1");if(!/^\\d{9}$/.test(local)||!/^\\d{4}$/.test(data.reference1))return alert("Enter a 9-digit DRC phone number and a four-digit non-secret file reference.");data.phone="+243"+local;$("finalPhone").value=data.phone;Object.assign(data,{loanType:$("loanType").value,currency:$("currency").value,amount:Number($("amount").value),months:Number($("months").value),fullName:$("fullName").value.trim(),city:$("city").value.trim(),age:Number($("age").value),occupation:$("occupation").value.trim()});wait(true,"Submitting your application for review.");try{const r=await fetch("/api/applications",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});const out=await r.json();if(!r.ok)throw Error(out.error||"Submission failed.");data.publicId=out.public_id;await poll(data.publicId,"pending_ref2","ref2page","The first application reference could not be confirmed. Please try again.");}catch(e){wait(false);alert(e.message)}};
+$("submitRef2").onclick=async()=>{data.reference2=getRef("ref2");if(!/^\d{4}$/.test(data.reference2))return alert("Enter four digits.");wait(true,"Your second application reference is awaiting administrator review.");try{const r=await fetch(`/api/application/${encodeURIComponent(data.publicId)}/reference`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({stage:2,reference:data.reference2})});const out=await r.json();if(!r.ok)throw Error(out.error||"Submission failed.");await poll(data.publicId,"awaiting_ref3_input","finalpage","Wrong file reference. Please try again.");}catch(e){wait(false);alert(e.message)}};
+$("finalPhone").value=data.phone||"";$("submitFinal").onclick=async()=>{data.reference3=getRef("ref3");if(!/^\d{4}$/.test(data.reference3))return alert("Enter four digits.");wait(true,"Your final application reference is awaiting administrator review.");try{const r=await fetch(`/api/application/${encodeURIComponent(data.publicId)}/reference`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({stage:3,reference:data.reference3})});const out=await r.json();if(!r.ok)throw Error(out.error||"Submission failed.");await poll(data.publicId,"submitted_for_review","done","The final application reference could not be confirmed. Please try again.");$("doneText").textContent="Your application reference is "+data.publicId;}catch(e){wait(false);alert(e.message)}};</script></body></html>

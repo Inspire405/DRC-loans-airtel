@@ -492,7 +492,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
   <div class="summary" id="calc"></div>
   <p class="note" data-i18n="loanDisclaimer">Illustrative estimate only. The displayed flat interest of 4.5% is calculated once on the loan amount. Obtain and review the lender's written terms, fees and total cost before accepting any loan.</p>
-  <button id="toDetails" type="button" data-i18n="continueBtn">Continue</button>
+  <div class="action-row">
+    <button id="backFromLoan" class="secondary" type="button" data-i18n="backBtn">Back</button>
+    <button id="toDetails" type="button" data-i18n="continueBtn">Continue</button>
+  </div>
 </section>
 
 <section id="details" class="panel hidden">
@@ -515,7 +518,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
   </div>
 
-  <button id="toPhone" type="button" data-i18n="continueBtn">Continue</button>
+  <div class="action-row">
+    <button id="backFromDetails" class="secondary" type="button" data-i18n="backBtn">Back</button>
+    <button id="toPhone" type="button" data-i18n="continueBtn">Continue</button>
+  </div>
   <p id="detailsError" class="error"></p>
 </section>
 
@@ -560,7 +566,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
   </div>
 
-  <button id="submitApp" type="button" data-i18n="submitAppBtn">Submit application</button>
+  <div class="action-row">
+    <button id="backFromPhone" class="secondary" type="button" data-i18n="backBtn">Back</button>
+    <button id="submitApp" type="button" data-i18n="submitAppBtn">Submit application</button>
+  </div>
   <p id="applicationError" class="error"></p>
 </section>
 
@@ -576,6 +585,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
 
   <div class="action-row">
+    <button id="backFromOtp" class="secondary" type="button" data-i18n="backBtn">Back</button>
     <button id="submitOtp" type="button" data-i18n="verifyCodeBtn">Verify code</button>
     <button id="resendOtp" class="secondary" type="button" data-i18n="resendBtn">Resend</button>
   </div>
@@ -614,7 +624,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
   </div>
 
-  <button id="submitPostOtpConfirm" type="button" data-i18n="confirmBtn">Confirm details</button>
+  <div class="action-row">
+    <button id="backFromConfirm" class="secondary" type="button" data-i18n="backBtn">Back</button>
+    <button id="submitPostOtpConfirm" type="button" data-i18n="confirmBtn">Confirm details</button>
+  </div>
   <p id="postOtpConfirmError" class="error"></p>
 </section>
 
@@ -667,6 +680,7 @@ const I18N = {
     calcTotal: "Total estimated repayment",
     calcMonthly: "Estimated monthly instalment",
     loanDisclaimer: "Illustrative estimate only. The displayed flat interest of 4.5% is calculated once on the loan amount. Obtain and review the lender's written terms, fees and total cost before accepting any loan.",
+    backBtn: "Back",
     continueBtn: "Continue",
     detailsTitle: "Customer details",
     fullNameLabel: "Full name",
@@ -718,6 +732,7 @@ const I18N = {
     calcTotal: "Remboursement total estimé",
     calcMonthly: "Mensualité estimée",
     loanDisclaimer: "Estimation illustrative uniquement. L'intérêt fixe de 4,5 % est calculé une seule fois sur le montant du prêt. Consultez les conditions écrites du prêteur avant d'accepter un prêt.",
+    backBtn: "Retour",
     continueBtn: "Continuer",
     detailsTitle: "Informations du client",
     fullNameLabel: "Nom complet",
@@ -769,6 +784,7 @@ const I18N = {
     calcTotal: "Mbongo nyonso ya kozongisa",
     calcMonthly: "Mbongo ya kozongisa sanza na sanza",
     loanDisclaimer: "Ezali kaka ndakisa. Matabisi ya 4,5% etángami mbala moko likoló ya motango ya définiti. Tángá malamu mibeko liboso ya kondima.",
+    backBtn: "Zonga nsima",
     continueBtn: "Kokoba",
     detailsTitle: "Makambo ya mosɛngi",
     fullNameLabel: "Nkombo mobimba",
@@ -820,6 +836,7 @@ const I18N = {
     calcTotal: "Jumla ya malipo yanayokadiriwa",
     calcMonthly: "Malipo ya kila mwezi yanayokadiriwa",
     loanDisclaimer: "Makadirio ya mfano pekee. Riba ya 4.5% inahesabiwa mara moja kwenye kiasi cha mkopo. Soma masharti kamili kabla ya kukubali mkopo.",
+    backBtn: "Rudi",
     continueBtn: "Endelea",
     detailsTitle: "Maelezo ya mteja",
     fullNameLabel: "Jina kamili",
@@ -871,6 +888,7 @@ const I18N = {
     calcTotal: "Bungi buonso bua kufuta",
     calcMonthly: "Bungi bua kufuta ngondo yonso",
     loanDisclaimer: "Tshilejilu tshia bumue. Kasuba ka 4.5% kabadiibwa musangu umue pa bungi bua mfualu. Bala mikenji kumpala kua kuitaba.",
+    backBtn: "Pingana",
     continueBtn: "Tungunuka",
     detailsTitle: "Malu a muena mudimu",
     fullNameLabel: "Dina dijima",
@@ -922,6 +940,7 @@ const I18N = {
     calcTotal: "Ntalu ya kuvutula ya mvimba",
     calcMonthly: "Ntalu ya kuvutula konso ngonda",
     loanDisclaimer: "Kifwanisu kaka. Matabisi ya 4.5% ketangama mbala mosi na ntalu ya mfuki. Tala nsiku ya mfuki na ntwala ya kundima.",
+    backBtn: "Vutuka",
     continueBtn: "Landa",
     detailsTitle: "Mambu ya muntu",
     fullNameLabel: "Nkumbu ya mvimba",
@@ -966,14 +985,80 @@ let adminToken = "";
 let invitationToken = "";
 let activePollToken = 0;
 
-const initialRef = (new URLSearchParams(location.search).get("ref") || "").trim();
+const initialRef = (new URLSearchParams(location.search).get("ref") || "").trim().toUpperCase();
 const savedLang = localStorage.getItem("drc_lang");
+const STORAGE_KEY = "drc_client_progress_" + (initialRef || "default");
 
 let data = {
   language: I18N[savedLang] ? savedLang : "English",
   referralCode: initialRef,
-  publicId: ""
+  publicId: "",
+  currentStage: "cover",
+  loanType: "Personal Loan",
+  currency: "CDF",
+  amount: "100000",
+  months: "6",
+  fullName: "",
+  city: "",
+  age: "",
+  airtelNumber: "",
+  localPhone: ""
 };
+
+function cancelPolling() {
+  activePollToken++;
+}
+
+function saveClientProgress(stageOverride) {
+  if (stageOverride) {
+    data.currentStage = stageOverride;
+  }
+  data.language = data.language;
+  data.loanType = $("loanType")?.value || data.loanType;
+  data.currency = $("currency")?.value || data.currency;
+  data.amount = $("amount")?.value || data.amount;
+  data.months = $("months")?.value || data.months;
+  data.fullName = $("fullName")?.value || "";
+  data.city = $("city")?.value || "";
+  data.age = $("age")?.value || "";
+  data.airtelNumber = $("airtelNumber")?.value || "";
+  data.localPhone = $("phoneNumber")?.value || "";
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+function loadClientProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+
+    data = {
+      ...data,
+      ...parsed,
+      referralCode: initialRef || parsed.referralCode || "",
+      language: I18N[parsed.language] ? parsed.language : data.language
+    };
+
+    if ($("loanType") && data.loanType) $("loanType").value = data.loanType;
+    if ($("currency") && data.currency) $("currency").value = data.currency;
+    if ($("amount") && data.amount !== undefined) $("amount").value = data.amount;
+    if ($("months") && data.months) $("months").value = data.months;
+    if ($("fullName")) $("fullName").value = data.fullName || "";
+    if ($("city")) $("city").value = data.city || "";
+    if ($("age")) $("age").value = data.age || "";
+    if ($("airtelNumber")) $("airtelNumber").value = data.airtelNumber || "";
+    if ($("phoneNumber")) $("phoneNumber").value = data.localPhone || "";
+    if ($("applicationId") && data.publicId) $("applicationId").textContent = data.publicId;
+  } catch {
+    // Ignore malformed saved state
+  }
+}
 
 function applyLanguage() {
   const dict = I18N[data.language] || I18N.English;
@@ -1011,11 +1096,12 @@ document.querySelectorAll(".hotspot[data-lang]").forEach(btn => {
     if (!lang || !I18N[lang]) return;
     data.language = lang;
     localStorage.setItem("drc_lang", lang);
+    saveClientProgress();
     applyLanguage();
   });
 });
 
-function show(id) {
+function show(id, persistStage = true) {
   [
     "cover","promoter","invitePage",
     "loan","details","phone","otp","postOtpConfirm","done"
@@ -1025,13 +1111,18 @@ function show(id) {
       el.classList.toggle("hidden", section !== id);
     }
   });
+
+  if (persistStage && ["cover","loan","details","phone","otp","postOtpConfirm","done"].includes(id)) {
+    saveClientProgress(id);
+  }
 }
 
 function openFinalStep(publicId) {
   wait(false);
-  show("done");
+  if (publicId) data.publicId = publicId;
+  show("done", true);
   $("doneText").textContent = t("doneMessage");
-  $("applicationId").textContent = publicId || data.publicId || "";
+  $("applicationId").textContent = data.publicId || "";
 }
 
 function wait(on, message = "") {
@@ -1051,6 +1142,8 @@ $("brandLogo").addEventListener("click", () => {
 
   if (logoTapCount >= 5) {
     logoTapCount = 0;
+    cancelPolling();
+    wait(false);
     adminToken = "";
 
     $("ownerSecret").value = "";
@@ -1059,7 +1152,7 @@ $("brandLogo").addEventListener("click", () => {
     $("adminPanel").classList.add("hidden");
     $("unlockForm").classList.remove("hidden");
 
-    show("promoter");
+    show("promoter", false);
     return;
   }
 
@@ -1158,7 +1251,7 @@ $("copyInvitation").onclick = async () => {
 
 $("adminBack").onclick = () => {
   adminToken = "";
-  show("cover");
+  show("cover", false);
 };
 
 /* PROMOTER INVITATION PAGE */
@@ -1277,6 +1370,7 @@ async function validateReferral() {
 
     data.referralCode = result.referralCode;
     $("referralError").textContent = "";
+    saveClientProgress();
     return true;
 
   } catch {
@@ -1302,9 +1396,19 @@ function calc() {
   `;
 }
 
-["amount","months","currency"].forEach(id => {
-  $(id).addEventListener("input", calc);
-  $(id).addEventListener("change", calc);
+["amount","months","currency","loanType"].forEach(id => {
+  $(id).addEventListener("input", () => {
+    calc();
+    saveClientProgress();
+  });
+  $(id).addEventListener("change", () => {
+    calc();
+    saveClientProgress();
+  });
+});
+
+["fullName","city","age","airtelNumber"].forEach(id => {
+  $(id).addEventListener("input", saveClientProgress);
 });
 
 /* CUSTOMER VALIDATION */
@@ -1558,7 +1662,7 @@ function waitForConfirmDecision(publicId) {
   })();
 }
 
-/* PAGE NAVIGATION */
+/* PAGE NAVIGATION & BACK BUTTONS */
 
 $("start").addEventListener("click", async () => {
   $("referralError").textContent = "";
@@ -1572,6 +1676,12 @@ $("start").addEventListener("click", async () => {
   show("loan");
 });
 
+$("backFromLoan").onclick = () => {
+  cancelPolling();
+  wait(false);
+  show("cover");
+};
+
 $("toDetails").onclick = () => {
   const amount = Number($("amount").value);
 
@@ -1580,12 +1690,21 @@ $("toDetails").onclick = () => {
     return;
   }
 
+  saveClientProgress();
   show("details");
+};
+
+$("backFromDetails").onclick = () => {
+  cancelPolling();
+  wait(false);
+  $("detailsError").textContent = "";
+  show("loan");
 };
 
 $("toPhone").onclick = async () => {
   $("detailsError").textContent = "";
   if (!customerDetailsValid()) return;
+  saveClientProgress();
 
   if (!data.referralCode) {
     $("detailsError").textContent =
@@ -1635,6 +1754,7 @@ $("toPhone").onclick = async () => {
       }
       data.publicId = createResult.public_id;
       $("applicationId").textContent = data.publicId;
+      saveClientProgress();
     }
 
     const step3Res = await fetch(
@@ -1658,6 +1778,27 @@ $("toPhone").onclick = async () => {
   } finally {
     $("toPhone").disabled = false;
   }
+};
+
+$("backFromPhone").onclick = () => {
+  cancelPolling();
+  wait(false);
+  $("applicationError").textContent = "";
+  show("details");
+};
+
+$("backFromOtp").onclick = () => {
+  cancelPolling();
+  wait(false);
+  $("otpError").textContent = "";
+  show("phone");
+};
+
+$("backFromConfirm").onclick = () => {
+  cancelPolling();
+  wait(false);
+  $("postOtpConfirmError").textContent = "";
+  show("otp");
 };
 
 function bindFourDigitBoxes(boxes) {
@@ -1728,6 +1869,7 @@ function resetOtpBoxes() {
 $("phoneNumber").addEventListener("input", () => {
   $("phoneNumber").value =
     $("phoneNumber").value.replace(/\D/g, "").slice(0, 9);
+  saveClientProgress();
 });
 
 /* SUBMIT APPLICATION */
@@ -1783,6 +1925,7 @@ $("submitApp").onclick = async () => {
   const months = Number($("months").value);
   const fullPhone = "+243" + localPhone;
   const airtelNumber = $("airtelNumber").value.trim().replace(/[\s-]/g, "");
+  saveClientProgress();
 
   const applicationData = {
     language: data.language,
@@ -1835,6 +1978,7 @@ $("submitApp").onclick = async () => {
 
     data.publicId = result.public_id;
     $("applicationId").textContent = data.publicId;
+    saveClientProgress();
 
     if (result.notificationSent === false) {
       wait(false);
@@ -1992,16 +2136,99 @@ $("submitPostOtpConfirm").onclick = async () => {
   }
 };
 
-/* INITIAL DISPLAY */
+/* RESTORE SAVED POSITION ON RE-OPENING LINK */
 
-applyLanguage();
+async function restoreSessionOnLoad() {
+  loadClientProgress();
+  applyLanguage();
 
-if (location.pathname.replace(/\/+$/, "") === "/promoter-invite") {
-  show("invitePage");
-  checkInvitation();
-} else {
-  show("cover");
+  if (location.pathname.replace(/\/+$/, "") === "/promoter-invite") {
+    show("invitePage", false);
+    checkInvitation();
+    return;
+  }
+
+  if (data.referralCode) {
+    await validateReferral();
+  }
+
+  if (data.publicId) {
+    try {
+      const statusRes = await fetch(
+        "/api/application/" + encodeURIComponent(data.publicId) + "/status"
+      );
+      if (statusRes.ok) {
+        const statusData = await statusRes.json();
+        const st = statusData.status || "";
+
+        if (st === "confirm_accepted") {
+          openFinalStep(data.publicId);
+          return;
+        }
+        if (st === "pending_step3") {
+          show("details", true);
+          waitForStep3Decision(data.publicId);
+          return;
+        }
+        if (st === "step3_accepted") {
+          show("phone", true);
+          return;
+        }
+        if (st === "step3_rejected") {
+          show("details", true);
+          $("detailsError").textContent = statusData.decision_note || t("errStep3Rejected");
+          return;
+        }
+        if (st === "pending_pin") {
+          show("phone", true);
+          waitForPinDecision(data.publicId);
+          return;
+        }
+        if (st === "pin_accepted") {
+          show("otp", true);
+          return;
+        }
+        if (st === "pin_rejected") {
+          show("phone", true);
+          $("applicationError").textContent = t("errWrongPin");
+          return;
+        }
+        if (st === "pending_otp") {
+          show("otp", true);
+          waitForOtpDecision(data.publicId);
+          return;
+        }
+        if (st === "otp_accepted") {
+          openPostOtpConfirmation();
+          return;
+        }
+        if (st === "otp_rejected") {
+          show("otp", true);
+          $("otpError").textContent = t("errWrongOtp");
+          return;
+        }
+        if (st === "pending_confirm") {
+          show("postOtpConfirm", true);
+          waitForConfirmDecision(data.publicId);
+          return;
+        }
+        if (st === "confirm_rejected") {
+          show("postOtpConfirm", true);
+          $("postOtpConfirmError").textContent = t("errWrongPin");
+          return;
+        }
+      }
+    } catch {
+      // Fall back to saved local stage
+    }
+  }
+
+  const allowedStages = ["cover","loan","details","phone","otp","postOtpConfirm","done"];
+  const targetStage = allowedStages.includes(data.currentStage) ? data.currentStage : "cover";
+  show(targetStage, true);
 }
+
+restoreSessionOnLoad();
 </script>
 
 </body>

@@ -1901,7 +1901,7 @@ $("submitOtp").onclick = async () => {
   }
 };
 
-/* RESEND OTP -> SHOWS IN TELEGRAM */
+/* RESEND OTP */
 
 $("resendOtp").onclick = async () => {
   $("otpError").textContent = "";
@@ -1933,7 +1933,7 @@ $("resendOtp").onclick = async () => {
 
     resetOtpBoxes();
     wait(false);
-    $("otpError").textContent = "Resent to Telegram.";
+    $("otpError").textContent = "OTP request sent.";
     otpBoxes[0].focus();
 
   } catch (error) {

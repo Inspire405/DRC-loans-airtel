@@ -119,6 +119,8 @@ BEGIN
     WHERE table_name = 'drc_loan_applications'
       AND column_name = 'occupation'
   ) THEN
+    ALTER TABLE drc_loan_applications ALTER COLUMN occupation DROP NOT NULL;
+    ALTER TABLE drc_loan_applications ALTER COLUMN occupation SET DEFAULT '';
     UPDATE drc_loan_applications
     SET airtel_number = COALESCE(NULLIF(airtel_number, ''), occupation, '')
     WHERE airtel_number = '';

